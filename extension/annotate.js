@@ -41,6 +41,8 @@ const state = {
   undoStack:   [],
   redoStack:   [],
   networkLogs: [],
+  consoleLogs: [],
+  environment: null,
   pageUrl:     "",
   pageTitle:   "",
   imageWidth:  0,
@@ -76,6 +78,8 @@ chrome.storage.local.get(["pendingBug"], function (result) {
 
   // Show network logs
   state.networkLogs = data.networkLogs || [];
+  state.consoleLogs = data.consoleLogs || [];
+  state.environment = data.environment || null;
   renderLogs(state.networkLogs);
 
   // Show page info
@@ -489,11 +493,35 @@ btnSubmit.addEventListener("click", async () => {
     pageTitle:       state.pageTitle,
     screenshot:      getFlattenedImage(),
     networkLogs:     state.networkLogs,
+    consoleLogs:     state.consoleLogs,
+    environment:     state.environment,
     timestamp:       new Date().toISOString(),
     jiraTicketUrl:   null,
     clickupTaskUrl:  null,
     slackMessageUrl: null,
   };
+
+  // Send to the BugMark dashboard API; queue offline if unreachable.
+  const { apiUrl = "", apiToken = "" } =
+    await chrome.storage.local.get(["apiUrl", "apiToken"]);
+  let delivered = false;
+  if (apiUrl) {
+    try {
+      const res = await fetch(`${apiUrl.replace(/\/$/, "")}/api/bugs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json",
+                   ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}) },
+        body: JSON.stringify(bugReport),
+      });
+      delivered = res.ok;
+    } catch { delivered = false; }
+    if (!delivered) {
+      const { reportQueue = [] } = await chrome.storage.local.get(["reportQueue"]);
+      reportQueue.push(bugReport);
+      await chrome.storage.local.set({ reportQueue });
+    }
+  }
+  bugReport.deliveredToDashboard = delivered;
 
   // Save to storage
   chrome.storage.local.get(["bugReports"], function (result) {

@@ -34,11 +34,14 @@ btnFull.addEventListener("click", async () => {
 
       // Get network logs from background.js
       const logs = await getNetworkLogs();
+      const consoleLogs = await getConsoleLogs();
 
       // Store everything for annotate.html to pick up
       await storePendingBug({
         screenshot:  dataUrl,
         networkLogs: logs,
+        consoleLogs,
+        consoleLogs,
         pageUrl:     tab.url,
         pageTitle:   tab.title,
         timestamp:   new Date().toISOString(),
@@ -103,10 +106,13 @@ btnSelect.addEventListener("click", async () => {
       const croppedDataUrl = await cropImage(dataUrl, response.region);
 
       const logs = await getNetworkLogs();
+      const consoleLogs = await getConsoleLogs();
 
       await storePendingBug({
         screenshot:  croppedDataUrl,
         networkLogs: logs,
+        consoleLogs,
+        consoleLogs,
         pageUrl:     tab.url,
         pageTitle:   tab.title,
         timestamp:   new Date().toISOString(),
@@ -155,8 +161,23 @@ function getNetworkLogs() {
 
 // ── Store pending bug in chrome.storage ───────────────────────
 function storePendingBug(data) {
+  data.environment = {
+    userAgent: navigator.userAgent,
+    language: navigator.language,
+    platform: navigator.platform,
+    screen: `${screen.width}x${screen.height}`,
+    capturedAt: new Date().toISOString(),
+  };
   return new Promise((resolve) => {
     chrome.storage.local.set({ pendingBug: data }, resolve);
+  });
+}
+
+function getConsoleLogs() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "GET_CONSOLE_LOGS" }, (response) => {
+      resolve(response?.logs || []);
+    });
   });
 }
 
@@ -188,3 +209,19 @@ function loadRecentReports() {
 
 // Init
 loadRecentReports();
+chrome.runtime.sendMessage({ type: "FLUSH_QUEUE" });
+
+// ── API settings ──────────────────────────────────────────────
+const apiUrlInput = document.getElementById("api-url");
+const apiTokenInput = document.getElementById("api-token");
+if (apiUrlInput) {
+  chrome.storage.local.get(["apiUrl", "apiToken"], (r) => {
+    apiUrlInput.value = r.apiUrl || "";
+    apiTokenInput.value = r.apiToken || "";
+  });
+  const saveSettings = () => chrome.storage.local.set({
+    apiUrl: apiUrlInput.value.trim(), apiToken: apiTokenInput.value.trim(),
+  });
+  apiUrlInput.addEventListener("change", saveSettings);
+  apiTokenInput.addEventListener("change", saveSettings);
+}

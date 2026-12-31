@@ -1,3 +1,24 @@
+
+// ── Console error capture ─────────────────────────────────────
+// Inject page-hook.js into the page context; it forwards console
+// errors and uncaught exceptions back here via postMessage.
+(function injectConsoleHook() {
+  try {
+    const script = document.createElement("script");
+    script.src = chrome.runtime.getURL("page-hook.js");
+    (document.head || document.documentElement).appendChild(script);
+    script.remove();
+  } catch (e) { /* page may block injection; network logs still work */ }
+})();
+
+window.addEventListener("message", (event) => {
+  if (event.source !== window || !event.data?.__bugmark) return;
+  chrome.runtime.sendMessage({ type: "CONSOLE_LOG", entry: {
+    level: event.data.level, message: event.data.message,
+    timestamp: event.data.timestamp, pageUrl: location.href,
+  }});
+});
+
 // ============================================================
 // content.js — BugMark
 // Injected into every webpage.
