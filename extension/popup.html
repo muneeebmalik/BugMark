@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>BugMark</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="popup.css"/>
+</head>
+<body>
+
+  <!-- ============================================================
+    popup.html — BugMark
+    The small popup that appears when you click the extension icon.
+    It has two jobs:
+      1. Let user choose capture mode (full page or drag select)
+      2. Show recent bug reports
+    Everything else happens in annotate.html (a full tab).
+    ============================================================ -->
+
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <rect width="24" height="24" rx="7" fill="#6366F1"/>
+        <path d="M12 5C9.5 5 8 6.8 8 9c0 1.2.5 2.2 1.3 2.9C7.9 12.5 7 13.9 7 15.5c0 2.5 2.2 4.5 5 4.5s5-2 5-4.5c0-1.6-.9-3-2.3-3.6C15.5 11.2 16 10.2 16 9c0-2.2-1.5-4-4-4z" fill="white"/>
+      </svg>
+      <span class="logo-text">BugMark</span>
+    </div>
+    <span class="version">v1.0</span>
+  </header>
+
+  <!-- Capture section -->
+  <section class="capture-section">
+    <p class="section-label">Capture</p>
+
+    <button class="capture-btn" id="btn-full">
+      <div class="capture-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </div>
+      <div class="capture-text">
+        <span class="capture-title">Capture Tab</span>
+        <span class="capture-sub">Full visible area</span>
+      </div>
+      <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+
+    <button class="capture-btn" id="btn-select">
+      <div class="capture-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+          <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+          <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+          <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+          <rect x="7" y="7" width="10" height="10"/>
+        </svg>
+      </div>
+      <div class="capture-text">
+        <span class="capture-title">Select Area</span>
+        <span class="capture-sub">Drag to choose region</span>
+      </div>
+      <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+  </section>
+
+  <!-- Recent reports -->
+  <section class="recent-section">
+    <p class="section-label">Recent Reports</p>
+    <div id="recent-list">
+      <div class="empty-state">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>No reports yet</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Loading overlay (shown while capturing) -->
+  <div class="loading-overlay" id="loading-overlay" style="display:none;">
+    <div class="spinner"></div>
+    <span>Capturing...</span>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

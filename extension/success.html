@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>BugMark — Bug Captured</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="success.css"/>
+</head>
+<body>
+
+  <div class="card">
+
+    <div class="icon">
+      <span class="checkmark">✓</span>
+    </div>
+
+    <div>
+      <h1>Bug Captured!</h1>
+      <p>Saved locally with full screenshot,<br>annotations, and network logs.</p>
+    </div>
+
+    <div class="id-box">
+      <span class="id-label">Bug ID</span>
+      <span class="id-value" id="bug-id-value">—</span>
+      <button class="btn-copy" id="btn-copy">Copy</button>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" id="btn-another">Report Another Bug</button>
+      <button class="btn-secondary" id="btn-close">Close</button>
+    </div>
+
+    <div class="phase2-note">
+      Phase 2 will add one-click Jira / ClickUp ticket creation and Slack notifications using this Bug ID.
+    </div>
+
+  </div>
+
+  <script src="success.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,514 @@
+// ============================================================
+// annotate.js — BugMark
+// Full annotation page logic.
+// Handles: canvas drawing, blur, inline text, undo/redo,
+//          form, network logs, bug submission.
+// ============================================================
+
+// ── DOM refs ──────────────────────────────────────────────────
+const screenshotImg  = document.getElementById("screenshot-img");
+const drawCanvas     = document.getElementById("draw-canvas");
+const textLayer      = document.getElementById("text-layer");
+const canvasContainer = document.getElementById("canvas-container");
+
+const ctx = drawCanvas.getContext("2d");
+
+// Form
+const bugTitle    = document.getElementById("bug-title");
+const bugDesc     = document.getElementById("bug-description");
+const logBadge    = document.getElementById("log-badge");
+const logsBox     = document.getElementById("logs-box");
+const pageUrlText = document.getElementById("page-url-text");
+const pageTimeText = document.getElementById("page-time-text");
+
+// Buttons
+const btnSubmit  = document.getElementById("btn-submit");
+const btnDiscard = document.getElementById("btn-discard");
+const btnUndo    = document.getElementById("btn-undo");
+const btnRedo    = document.getElementById("btn-redo");
+const btnClear   = document.getElementById("btn-clear");
+
+// ── App State ─────────────────────────────────────────────────
+const state = {
+  tool:        "pen",
+  penSize:     3,
+  penColor:    "#EF4444",
+  priority:    "medium",
+  isDrawing:   false,
+  blurring:    false,
+  blurStart:   { x: 0, y: 0 },
+  lastPos:     { x: 0, y: 0 },
+  undoStack:   [],
+  redoStack:   [],
+  networkLogs: [],
+  pageUrl:     "",
+  pageTitle:   "",
+  imageWidth:  0,
+  imageHeight: 0,
+  textLabels:  [],  // { text, x, y, color }
+};
+
+// ── Load data passed from popup ───────────────────────────────
+// popup.js stored the screenshot + metadata in chrome.storage.local
+// under key "pendingBug". We read it here.
+chrome.storage.local.get(["pendingBug"], function (result) {
+  const data = result.pendingBug;
+  if (!data) {
+    document.body.innerHTML = `<div style="color:white;padding:40px;font-family:sans-serif;">No screenshot data found. Please capture from the extension.</div>`;
+    return;
+  }
+
+  // Show screenshot
+  screenshotImg.src = data.screenshot;
+
+  // When the image loads, size the canvas to match
+  screenshotImg.onload = function () {
+    state.imageWidth  = screenshotImg.naturalWidth;
+    state.imageHeight = screenshotImg.naturalHeight;
+
+    // Canvas must match the NATURAL size of the image (not CSS size)
+    // so that coordinates are 1:1 with pixels
+    drawCanvas.width  = screenshotImg.naturalWidth;
+    drawCanvas.height = screenshotImg.naturalHeight;
+
+    saveState(); // save blank canvas as first undo point
+  };
+
+  // Show network logs
+  state.networkLogs = data.networkLogs || [];
+  renderLogs(state.networkLogs);
+
+  // Show page info
+  state.pageUrl   = data.pageUrl   || "";
+  state.pageTitle = data.pageTitle || "";
+  pageUrlText.textContent  = state.pageUrl || "—";
+  pageTimeText.textContent = new Date(data.timestamp).toLocaleString();
+});
+
+// ── Tool buttons ──────────────────────────────────────────────
+document.querySelectorAll(".tool-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tool-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.tool = btn.dataset.tool;
+
+    // Show/hide size & color sections based on tool
+    const sizeSection  = document.getElementById("size-section");
+    const colorSection = document.getElementById("color-section");
+
+    if (state.tool === "pen" || state.tool === "text") {
+      sizeSection.style.display  = state.tool === "pen" ? "flex" : "none";
+      colorSection.style.display = "flex";
+    } else {
+      sizeSection.style.display  = "none";
+      colorSection.style.display = "none";
+    }
+
+    // Update cursor
+    drawCanvas.style.cursor = state.tool === "text" ? "text" : "crosshair";
+  });
+});
+
+// ── Pen size buttons ──────────────────────────────────────────
+document.querySelectorAll(".size-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".size-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.penSize = parseInt(btn.dataset.size);
+  });
+});
+
+// ── Color buttons ─────────────────────────────────────────────
+document.querySelectorAll(".color-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".color-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.penColor = btn.dataset.color;
+  });
+});
+
+// ── Priority buttons ──────────────────────────────────────────
+document.querySelectorAll(".pri-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".pri-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.priority = btn.dataset.p;
+  });
+});
+
+// ── Undo / Redo / Clear ───────────────────────────────────────
+function saveState() {
+  state.undoStack.push(ctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
+  state.redoStack = []; // clear redo whenever a new action happens
+  // Keep stack from growing too large
+  if (state.undoStack.length > 40) state.undoStack.shift();
+}
+
+function applyState(imageData) {
+  ctx.putImageData(imageData, 0, 0);
+}
+
+btnUndo.addEventListener("click", undo);
+btnRedo.addEventListener("click", redo);
+btnClear.addEventListener("click", clearAll);
+
+function undo() {
+  if (state.undoStack.length <= 1) return;
+  state.redoStack.push(state.undoStack.pop());
+  applyState(state.undoStack[state.undoStack.length - 1]);
+}
+
+function redo() {
+  if (state.redoStack.length === 0) return;
+  const next = state.redoStack.pop();
+  state.undoStack.push(next);
+  applyState(next);
+}
+
+function clearAll() {
+  if (!confirm("Clear all annotations?")) return;
+  ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  // Clear text labels
+  textLayer.innerHTML = "";
+  state.textLabels = [];
+  saveState();
+}
+
+// Keyboard shortcuts
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "z") { e.preventDefault(); undo(); }
+  if ((e.ctrlKey || e.metaKey) && (e.key === "y" || (e.shiftKey && e.key === "z"))) { e.preventDefault(); redo(); }
+});
+
+// ── Canvas coordinate helper ──────────────────────────────────
+// Converts mouse event position to canvas pixel position.
+// This is KEY — without this, drawing is offset from the cursor.
+function getCanvasPos(e) {
+  const rect  = drawCanvas.getBoundingClientRect(); // CSS size & position
+  const scaleX = drawCanvas.width  / rect.width;   // ratio of canvas px to CSS px
+  const scaleY = drawCanvas.height / rect.height;
+
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top)  * scaleY,
+  };
+}
+
+// ── Drawing: Pen ──────────────────────────────────────────────
+drawCanvas.addEventListener("mousedown", (e) => {
+  if (e.button !== 0) return; // only left click
+
+  const pos = getCanvasPos(e);
+
+  // TEXT TOOL — place an inline editable label
+  if (state.tool === "text") {
+    placeTextLabel(pos);
+    return;
+  }
+
+  // BLUR TOOL — start recording drag region
+  if (state.tool === "blur") {
+    state.blurring   = true;
+    state.blurStart  = pos;
+    return;
+  }
+
+  // PEN TOOL — start a stroke
+  state.isDrawing = true;
+  state.lastPos   = pos;
+
+  ctx.beginPath();
+  ctx.moveTo(pos.x, pos.y);
+});
+
+drawCanvas.addEventListener("mousemove", (e) => {
+  const pos = getCanvasPos(e);
+
+  if (state.isDrawing && state.tool === "pen") {
+    ctx.lineTo(pos.x, pos.y);
+    ctx.strokeStyle = state.penColor;
+    ctx.lineWidth   = state.penSize;
+    ctx.lineCap     = "round";
+    ctx.lineJoin    = "round";
+    ctx.stroke();
+    state.lastPos = pos;
+  }
+});
+
+drawCanvas.addEventListener("mouseup", (e) => {
+  const pos = getCanvasPos(e);
+
+  if (state.isDrawing && state.tool === "pen") {
+    state.isDrawing = false;
+    saveState();
+  }
+
+  if (state.blurring && state.tool === "blur") {
+    state.blurring = false;
+    const x = Math.min(state.blurStart.x, pos.x);
+    const y = Math.min(state.blurStart.y, pos.y);
+    const w = Math.abs(pos.x - state.blurStart.x);
+    const h = Math.abs(pos.y - state.blurStart.y);
+    if (w > 5 && h > 5) {
+      applyPixelBlur(x, y, w, h);
+      saveState();
+    }
+  }
+});
+
+// Stop drawing if mouse leaves canvas
+drawCanvas.addEventListener("mouseleave", () => {
+  if (state.isDrawing) {
+    state.isDrawing = false;
+    saveState();
+  }
+  state.blurring = false;
+});
+
+// ── Blur: pixelate a region ───────────────────────────────────
+function applyPixelBlur(x, y, w, h) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const iw = Math.ceil(w),  ih = Math.ceil(h);
+
+  // Grab pixels from the canvas (which has the drawing on it)
+  // But we also need to grab from the SCREENSHOT. We do it by
+  // drawing the screenshot region into a temp canvas first.
+  const temp = document.createElement("canvas");
+  temp.width  = iw;
+  temp.height = ih;
+  const tc = temp.getContext("2d");
+
+  // Draw the screenshot region into temp
+  tc.drawImage(screenshotImg, ix, iy, iw, ih, 0, 0, iw, ih);
+
+  // Also draw what's on the draw canvas into temp (annotations on top)
+  tc.drawImage(drawCanvas, ix, iy, iw, ih, 0, 0, iw, ih);
+
+  const pixelSize = Math.max(8, Math.floor(Math.min(iw, ih) / 8));
+
+  // Pixelate by drawing at tiny size then scaling back up
+  tc.imageSmoothingEnabled = false;
+  const smallW = Math.max(1, Math.round(iw / pixelSize));
+  const smallH = Math.max(1, Math.round(ih / pixelSize));
+
+  // Tiny temp for downscale
+  const tiny = document.createElement("canvas");
+  tiny.width  = smallW;
+  tiny.height = smallH;
+  tiny.getContext("2d").drawImage(temp, 0, 0, iw, ih, 0, 0, smallW, smallH);
+
+  // Draw the tiny version back scaled up — creates pixelated blur
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tiny, 0, 0, smallW, smallH, ix, iy, iw, ih);
+  ctx.restore();
+}
+
+// ── Inline Text Placement ─────────────────────────────────────
+// Places a real <input> directly on the canvas so user can type inline.
+// Enter or clicking away stamps the text as a permanent label.
+function placeTextLabel(pos) {
+  // Don't allow two inputs at once
+  const existing = canvasContainer.querySelector(".text-input-overlay");
+  if (existing) { existing.focus(); return; }
+
+  // Convert canvas coords → CSS coords for positioning
+  const rect   = drawCanvas.getBoundingClientRect();
+  const scaleX = rect.width  / drawCanvas.width;
+  const scaleY = rect.height / drawCanvas.height;
+
+  const cssX = pos.x * scaleX;
+  const cssY = pos.y * scaleY;
+
+  // Build the inline input element
+  const input = document.createElement("input");
+  input.type        = "text";
+  input.className   = "text-input-overlay";
+  input.style.left  = cssX + "px";
+  input.style.top   = cssY + "px";
+  input.style.color = state.penColor;
+  input.placeholder = "Type & press Enter...";
+
+  canvasContainer.appendChild(input);
+
+  // Focus after a short delay so mousedown doesn't immediately blur it
+  requestAnimationFrame(() => { input.focus(); });
+
+  let committed = false; // guard: prevent double-commit from blur + Enter
+
+  function commitText() {
+    if (committed) return;
+    committed = true;
+
+    const text = input.value.trim();
+    input.remove();
+    if (!text) return;
+
+    // Stamp a permanent label onto the text-layer div
+    const label = document.createElement("div");
+    label.className        = "text-label";
+    label.textContent      = text;
+    label.style.left       = cssX + "px";
+    label.style.top        = cssY + "px";
+    label.style.color      = state.penColor;
+    label.style.textShadow = "0 1px 4px rgba(0,0,0,0.85)";
+    label.style.fontSize   = "16px";
+    label.style.fontWeight = "700";
+
+    makeTextLabelDraggable(label);
+    textLayer.appendChild(label);
+    state.textLabels.push({ text, x: pos.x, y: pos.y, color: state.penColor });
+  }
+
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation(); // prevent Ctrl+Z etc. while typing
+    if (e.key === "Enter") { e.preventDefault(); commitText(); }
+    if (e.key === "Escape") { committed = true; input.remove(); }
+  });
+
+  // Commit on blur (clicking away), but only after a small delay
+  // to avoid committing immediately if focus briefly leaves on append
+  input.addEventListener("blur", () => {
+    setTimeout(commitText, 100);
+  });
+}
+
+// Allow dragging text labels around
+function makeTextLabelDraggable(el) {
+  let ox = 0, oy = 0, isDragging = false;
+
+  el.addEventListener("mousedown", (e) => {
+    e.stopPropagation();
+    isDragging = true;
+    ox = e.clientX - el.getBoundingClientRect().left;
+    oy = e.clientY - el.getBoundingClientRect().top;
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if (!isDragging) return;
+    const parent = el.parentElement.getBoundingClientRect();
+    el.style.left = (e.clientX - parent.left - ox) + "px";
+    el.style.top  = (e.clientY - parent.top  - oy) + "px";
+  });
+
+  document.addEventListener("mouseup", () => { isDragging = false; });
+}
+
+// ── Network Logs Rendering ────────────────────────────────────
+function renderLogs(logs) {
+  logBadge.textContent = logs.length;
+
+  if (logs.length === 0) {
+    logsBox.innerHTML = `<span class="logs-empty">No requests captured yet.</span>`;
+    return;
+  }
+
+  const rows = logs.slice(-15).reverse().map(log => {
+    let cls = "ok";
+    if (log.statusCode >= 400 && log.statusCode < 500) cls = "warn";
+    if (log.statusCode >= 500) cls = "err";
+
+    let path = log.url;
+    try { path = new URL(log.url).pathname; } catch {}
+
+    return `
+      <div class="log-row">
+        <span class="log-code ${cls}">${log.statusCode}</span>
+        <span class="log-method">${log.method}</span>
+        <span class="log-path" title="${log.url}">${path}</span>
+      </div>
+    `;
+  }).join("");
+
+  logsBox.innerHTML = rows;
+}
+
+// ── Generate Bug ID ───────────────────────────────────────────
+function generateBugId() {
+  const now   = new Date();
+  const mm    = String(now.getMonth() + 1).padStart(2, "0");
+  const dd    = String(now.getDate()).padStart(2, "0");
+  const rand  = Math.random().toString(36).substring(2, 6).toUpperCase();
+  return `BUG-${mm}${dd}-${rand}`;
+}
+
+// ── Flatten canvas + screenshot into single image for saving ──
+// We merge: screenshot + draw-canvas + text-layer into one PNG
+function getFlattenedImage() {
+  const flat    = document.createElement("canvas");
+  flat.width    = drawCanvas.width;
+  flat.height   = drawCanvas.height;
+  const flatCtx = flat.getContext("2d");
+
+  // 1. Draw the screenshot
+  flatCtx.drawImage(screenshotImg, 0, 0, flat.width, flat.height);
+
+  // 2. Draw all pen/blur strokes from canvas
+  flatCtx.drawImage(drawCanvas, 0, 0);
+
+  // 3. Draw text labels
+  // We read their CSS positions and scale back to canvas coordinates
+  const rect   = drawCanvas.getBoundingClientRect();
+  const scaleX = drawCanvas.width  / rect.width;
+  const scaleY = drawCanvas.height / rect.height;
+
+  textLayer.querySelectorAll(".text-label").forEach(label => {
+    const lx   = parseFloat(label.style.left) * scaleX;
+    const ly   = parseFloat(label.style.top)  * scaleY;
+    const text = label.textContent;
+    const color = label.style.color;
+
+    flatCtx.font      = `bold ${16 * scaleX}px Inter, sans-serif`;
+    flatCtx.fillStyle = color;
+    flatCtx.shadowColor   = "rgba(0,0,0,0.8)";
+    flatCtx.shadowBlur    = 4;
+    flatCtx.fillText(text, lx, ly + 16 * scaleY);
+    flatCtx.shadowBlur = 0;
+  });
+
+  return flat.toDataURL("image/png");
+}
+
+// ── Submit bug ────────────────────────────────────────────────
+btnSubmit.addEventListener("click", async () => {
+  if (!bugTitle.value.trim()) {
+    bugTitle.focus();
+    bugTitle.style.borderColor = "#EF4444";
+    setTimeout(() => bugTitle.style.borderColor = "", 2000);
+    return;
+  }
+
+  const bugId = generateBugId();
+
+  const bugReport = {
+    id:              bugId,
+    title:           bugTitle.value.trim(),
+    description:     bugDesc.value.trim(),
+    priority:        state.priority,
+    pageUrl:         state.pageUrl,
+    pageTitle:       state.pageTitle,
+    screenshot:      getFlattenedImage(),
+    networkLogs:     state.networkLogs,
+    timestamp:       new Date().toISOString(),
+    jiraTicketUrl:   null,
+    clickupTaskUrl:  null,
+    slackMessageUrl: null,
+  };
+
+  // Save to storage
+  chrome.storage.local.get(["bugReports"], function (result) {
+    const existing = result.bugReports || [];
+    existing.unshift(bugReport);
+    chrome.storage.local.set({ bugReports: existing, pendingBug: null }, function () {
+      // Redirect to success page — must use full extension URL
+      window.location.href = chrome.runtime.getURL(`success.html?id=${bugId}`);
+    });
+  });
+});
+
+// ── Discard ───────────────────────────────────────────────────
+btnDiscard.addEventListener("click", () => {
+  if (confirm("Discard this bug report?")) {
+    chrome.storage.local.remove("pendingBug", () => window.close());
+  }
+});
