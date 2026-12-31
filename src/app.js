@@ -1,0 +1,386 @@
+"use strict";
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const BM = window.BugMark;
+  const DAY = 864e5;
+  const iso = (daysAgo) => new Date(Date.now() - daysAgo * DAY).toISOString();
+
+  const shot = (label, color) => "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="800" height="450" fill="${color}"/><rect x="60" y="60" width="680" height="330" rx="18" fill="rgba(255,255,255,.92)"/><text x="400" y="215" font-family="sans-serif" font-size="34" font-weight="bold" text-anchor="middle" fill="#16233a">${label}</text><text x="400" y="260" font-family="sans-serif" font-size="19" text-anchor="middle" fill="#5a6b84">Annotated screenshot from BugMark extension</text><circle cx="640" cy="130" r="42" fill="none" stroke="#dc2626" stroke-width="7"/></svg>`);
+  const env = { userAgent: "Chrome 131 · Windows 11", language: "en-PK", platform: "Win32", screen: "1920x1080" };
+
+  const SAMPLES = [
+    { id: "BUG-101", title: "Login page crashes on submit", description: "Clicking login throws a white screen for some users.",
+      steps: "1. Open /login 2. Enter valid credentials 3. Click Login", project: "Web App",
+      assignee: "Ali Raza", severity: "Critical", priority: "P0", status: "In Progress",
+      tags: ["login", "crash"], createdAt: iso(2.2), pageUrl: "https://shop.example.pk/login",
+      screenshot: shot("Login white screen", "#7c2d12"), environment: env,
+      networkLogs: [
+        { method: "POST", url: "https://api.example.pk/auth/login", statusCode: 500 },
+        { method: "GET", url: "https://api.example.pk/me", statusCode: 401 },
+      ],
+      consoleLogs: [{ level: "error", message: "TypeError: Cannot read properties of undefined (reading 'token')" }],
+      comments: [{ author: "Ali Raza", text: "Reproduced on Chrome. Null token in auth response.", at: iso(2) }] },
+    { id: "BUG-102", title: "Payment gateway timeout on checkout", description: "Orders above Rs 50,000 time out after 30 seconds.",
+      project: "Web App", assignee: "Sara Khan", severity: "Critical", priority: "P0", status: "Open",
+      tags: ["payments"], createdAt: iso(0.6), pageUrl: "https://shop.example.pk/checkout",
+      screenshot: shot("Checkout timeout", "#0e3a5f"), environment: env,
+      networkLogs: [
+        { method: "POST", url: "https://api.example.pk/payments/charge", statusCode: 504 },
+        { method: "GET", url: "https://api.example.pk/cart", statusCode: 200 },
+      ],
+      consoleLogs: [{ level: "warn", message: "Payment request exceeded 30000ms" }] },
+    { id: "BUG-103", title: "Dashboard charts overlap on mobile", description: "Bar chart labels collide below 400px width.",
+      project: "Web App", assignee: "Muneeb Asif", severity: "Medium", priority: "P2", status: "Open",
+      tags: ["ui", "mobile"], createdAt: iso(3) },
+    { id: "BUG-104", title: "API returns 500 for empty search query", description: "GET /search?q= crashes the handler.",
+      project: "API", assignee: "Ali Raza", severity: "High", priority: "P1", status: "In Review",
+      tags: ["api", "search"], createdAt: iso(1.5) },
+    { id: "BUG-105", title: "Password reset email arrives late", description: "Reset emails delayed 10-15 minutes.",
+      project: "API", assignee: "Sara Khan", severity: "High", priority: "P1", status: "Open",
+      tags: ["email", "auth"], createdAt: iso(4.5) },
+    { id: "BUG-106", title: "Typo in footer copyright year", description: "Shows 2025 instead of 2027.",
+      project: "Website", assignee: "Unassigned", severity: "Low", priority: "P3", status: "Open",
+      tags: ["content"], createdAt: iso(6) },
+    { id: "BUG-107", title: "Session expires during file upload", description: "Large uploads fail when token refresh races.",
+      project: "Web App", assignee: "Muneeb Asif", severity: "High", priority: "P1", status: "Resolved",
+      tags: ["upload", "auth"], createdAt: iso(9), resolvedAt: iso(7) },
+    { id: "BUG-108", title: "Search results show deleted items", description: "Soft-deleted records still indexed.",
+      project: "API", assignee: "Ali Raza", severity: "Medium", priority: "P2", status: "Closed",
+      tags: ["search"], createdAt: iso(12), resolvedAt: iso(10) },
+    { id: "BUG-109", title: "Profile picture upload fails on Android Chrome",
+      description: "Reported from the extension, waiting for triage.", project: "Web App",
+      assignee: "Unassigned", severity: "Medium", priority: "P2", status: "Inbox",
+      tags: ["upload", "mobile"], createdAt: iso(0.2), pageUrl: "https://shop.example.pk/profile",
+      screenshot: shot("Upload failed", "#14532d"), environment: { ...env, userAgent: "Chrome 131 · Android 14", screen: "412x915" },
+      networkLogs: [{ method: "POST", url: "https://api.example.pk/upload/avatar", statusCode: 413 }],
+      consoleLogs: [] },
+  ].map((b) => BM.createBug(b));
+
+  let bugs = [];
+  try { bugs = JSON.parse(localStorage.getItem("bugmark-bugs") || "null") || SAMPLES; }
+  catch { bugs = SAMPLES; }
+  let selectedId = null;
+  let toastTimer = null;
+
+  function toast(message) {
+    const el = $("toast");
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+  function save() { localStorage.setItem("bugmark-bugs", JSON.stringify(bugs)); }
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function drawBars(canvas, items) {
+    if (!canvas) return;
+    const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+    const width = canvas.clientWidth || 760;
+    const height = Number(canvas.getAttribute("height")) || 190;
+    canvas.width = width * dpr; canvas.height = height * dpr;
+    canvas.style.height = `${height}px`;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+    if (!items.length) {
+      ctx.fillStyle = "#8a99b3"; ctx.font = "600 14px Inter, sans-serif";
+      ctx.fillText("No data yet", 18, 34); return;
+    }
+    const dark = document.documentElement.dataset.theme === "dark";
+    const max = Math.max(...items.map((i) => i.value), 1);
+    const labelW = Math.min(150, width * 0.3);
+    const barH = Math.min(26, (height - 24) / items.length - 8);
+    items.forEach((item, i) => {
+      const y = 14 + i * (barH + 9);
+      ctx.fillStyle = dark ? "#c9d6ea" : "#33455f";
+      ctx.font = "600 12.5px Inter, sans-serif";
+      ctx.fillText(item.label.slice(0, 22), 12, y + barH / 2 + 4);
+      const maxW = width - labelW - 60;
+      ctx.fillStyle = dark ? "rgba(255,255,255,.12)" : "rgba(36,86,166,.12)";
+      ctx.beginPath(); ctx.roundRect(labelW, y, maxW, barH, barH / 2); ctx.fill();
+      const w = Math.max(6, maxW * (item.value / max));
+      const grad = ctx.createLinearGradient(labelW, 0, labelW + maxW, 0);
+      grad.addColorStop(0, "#b91c1c"); grad.addColorStop(0.6, "#e0a83c"); grad.addColorStop(1, "#0e9f8a");
+      ctx.fillStyle = item.color || grad;
+      ctx.beginPath(); ctx.roundRect(labelW, y, w, barH, barH / 2); ctx.fill();
+      ctx.fillStyle = dark ? "#e8eef7" : "#16233a";
+      ctx.font = "800 12.5px Inter, sans-serif";
+      ctx.fillText(String(item.value), labelW + maxW + 10, y + barH / 2 + 4);
+    });
+  }
+
+  const PAGES = ["dashboard", "bugs", "report", "board", "analytics"];
+  function showPage(page, pushHash = true) {
+    if (!PAGES.includes(page)) page = "dashboard";
+    document.querySelectorAll(".page").forEach((el) =>
+      el.classList.toggle("active", el.dataset.page === page));
+    document.querySelectorAll("[data-nav]").forEach((el) =>
+      el.classList.toggle("active", el.dataset.nav === page));
+    if (pushHash && location.hash !== `#${page}`) history.replaceState(null, "", `#${page}`);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    renderAll();
+  }
+  document.querySelectorAll("[data-nav]").forEach((el) =>
+    el.addEventListener("click", (e) => { e.preventDefault(); showPage(el.dataset.nav); }));
+  window.addEventListener("hashchange", () => showPage(location.hash.slice(1), false));
+
+  function badge(bug) {
+    return `<span class="badge ${bug.severity}">${bug.severity}</span>`;
+  }
+
+  function renderDashboard() {
+    const s = BM.stats(bugs);
+    $("statTotal").textContent = s.total;
+    $("statOpen").textContent = s.open;
+    $("statCritical").textContent = s.criticalOpen;
+    $("statOverdue").textContent = s.overdue;
+    const urgent = BM.filterBugs(bugs.filter(BM.isOpen), {}).slice(0, 5);
+    $("urgentList").innerHTML = urgent.length ? urgent.map((bug) => `
+      <div class="urgent-item" data-open="${bug.id}">
+        ${badge(bug)}
+        <span><strong>${esc(bug.title)}</strong><br><small>${bug.id} · ${esc(bug.project)} · ${esc(bug.assignee)}${BM.isOverdue(bug) ? ' · <b style="color:#b3261e">SLA overdue</b>' : ""}</small></span>
+        <span class="score-pill ${BM.urgencyScore(bug) >= 75 ? "weak" : ""}">${BM.urgencyScore(bug)}</span>
+      </div>`).join("") : `<p class="empty">No open bugs. 🎉</p>`;
+    drawBars($("assigneeChart"),
+      Object.entries(s.byAssignee).map(([label, value]) => ({ label, value })));
+    document.querySelectorAll("[data-open]").forEach((el) =>
+      el.addEventListener("click", () => { selectedId = el.dataset.open; showPage("bugs"); }));
+  }
+
+  function renderBugs() {
+    const projects = [...new Set(bugs.map((b) => b.project))];
+    const current = $("filterProject").value;
+    $("filterProject").innerHTML = `<option value="">All projects</option>` +
+      projects.map((p) => `<option ${p === current ? "selected" : ""}>${esc(p)}</option>`).join("");
+    const visible = BM.filterBugs(bugs, {
+      query: $("bugSearch").value,
+      status: $("filterStatus").value,
+      severity: $("filterSeverity").value,
+      project: $("filterProject").value,
+      sort: $("bugSort").value,
+    });
+    $("bugBody").innerHTML = visible.length ? visible.map((bug) => `
+      <tr data-bug="${bug.id}">
+        <td><strong>${bug.id}</strong></td>
+        <td>${esc(bug.title)}<br><small class="empty">${esc(bug.project)} · ${bug.priority}${BM.isOverdue(bug) ? ' · <span class="badge overdue">OVERDUE</span>' : ""}</small></td>
+        <td>${badge(bug)}</td>
+        <td><span class="badge status">${bug.status}</span></td>
+        <td>${esc(bug.assignee)}</td>
+        <td><span class="score-pill ${BM.urgencyScore(bug) >= 75 ? "weak" : BM.urgencyScore(bug) === 0 ? "strong" : ""}">${BM.urgencyScore(bug)}</span></td>
+      </tr>`).join("")
+      : `<tr><td colspan="6" class="empty">No bugs match.</td></tr>`;
+    document.querySelectorAll("[data-bug]").forEach((row) =>
+      row.addEventListener("click", () => { selectedId = row.dataset.bug; renderDetail(); }));
+    renderDetail();
+  }
+
+  function renderDetail() {
+    const bug = bugs.find((b) => b.id === selectedId);
+    if (!bug) { $("bugDetail").innerHTML = ""; return; }
+    const dupes = BM.findDuplicates(bug, bugs);
+    $("bugDetail").innerHTML = `
+      <div class="detail-card">
+        <h3>${bug.id}: ${esc(bug.title)}</h3>
+        <div class="detail-meta">
+          ${badge(bug)}<span class="badge status">${bug.status}</span>
+          <span class="chip">${bug.priority}</span><span class="chip">${esc(bug.project)}</span>
+          <span class="chip">👤 ${esc(bug.assignee)}</span>
+          <span class="chip">Urgency ${BM.urgencyScore(bug)}</span>
+          ${BM.isOverdue(bug) ? '<span class="badge overdue">SLA OVERDUE</span>' : ""}
+        </div>
+        <p>${esc(bug.description) || "<span class='empty'>No description.</span>"}</p>
+        ${bug.screenshot ? `<img class="bug-shot" src="${bug.screenshot}" alt="Annotated screenshot for ${bug.id}" />` : ""}
+        ${bug.pageUrl ? `<p class="note">🌐 ${esc(bug.pageUrl)}${bug.environment ? ` · ${esc(bug.environment.userAgent || "")} · ${esc(bug.environment.screen || "")}` : ""}</p>` : ""}
+        ${(() => { const hints = BM.rootCauseHints(bug); const sev = BM.suggestSeverity(bug);
+          const who = BM.suggestAssignee(bug, bugs);
+          return `<div class="smart-panel"><strong>🤖 Smart triage</strong>
+            <p>Suggested severity: <b>${sev}</b>${sev !== bug.severity ? ` (currently ${bug.severity})` : ""}
+            ${who ? ` · Suggested assignee: <b>${esc(who)}</b>` : ""}</p>
+            ${hints.map((h) => `<p>💡 ${esc(h)}</p>`).join("")}</div>`; })()}
+        ${(bug.networkLogs || []).length ? `<h3>Network logs</h3><div class="table-wrap"><table>
+          <thead><tr><th>Method</th><th>URL</th><th>Status</th></tr></thead><tbody>
+          ${bug.networkLogs.map((l) => `<tr><td>${esc(l.method)}</td><td>${esc(l.url)}</td>
+            <td><span class="badge ${l.statusCode >= 500 ? "Critical" : l.statusCode >= 400 ? "High" : "Low"}">${l.statusCode}</span></td></tr>`).join("")}
+          </tbody></table></div>` : ""}
+        ${(bug.consoleLogs || []).length ? `<h3>Console</h3>
+          ${bug.consoleLogs.map((c) => `<div class="comment"><strong>${esc(c.level)}</strong><br><code>${esc(c.message)}</code></div>`).join("")}` : ""}
+        ${bug.steps ? `<p><strong>Steps:</strong><br>${esc(bug.steps).replace(/\n/g, "<br>")}</p>` : ""}
+        <p class="note">Reported by ${esc(bug.reporter)} · ${new Date(bug.createdAt).toLocaleString()}
+          ${bug.tags.length ? "· " + bug.tags.map((t) => `#${esc(t)}`).join(" ") : ""}</p>
+        ${dupes.length ? `<div class="dupe-warn">🔁 Possible duplicates: ${dupes.map((d) => `${d.bug.id} (${d.score}% similar)`).join(", ")}</div>` : ""}
+        <h3>Change status</h3>
+        <div class="actions" style="margin-top:6px">
+          ${BM.STATUSES.map((s) => `<button type="button" class="ghost" data-status="${s}" ${s === bug.status ? "disabled" : ""}>${s}</button>`).join("")}
+          <button type="button" class="ghost danger" id="deleteBugBtn">🗑️ Delete</button>
+        </div>
+        <h3>Comments (${bug.comments.length})</h3>
+        ${bug.comments.map((c) => `<div class="comment"><strong>${esc(c.author)}</strong> <small>${new Date(c.at).toLocaleString()}</small><br>${esc(c.text)}</div>`).join("") || '<p class="empty">No comments yet.</p>'}
+        <label><span>Add a comment</span><textarea id="commentText" rows="2" placeholder="Update, findings, fix notes…"></textarea></label>
+        <div class="actions"><button type="button" id="addCommentBtn">💬 Comment</button></div>
+      </div>`;
+    document.querySelectorAll("[data-status]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        bugs = bugs.map((b) => (b.id === bug.id ? BM.transition(b, btn.dataset.status) : b));
+        save(); renderAll();
+        toast(`${bug.id} → ${btn.dataset.status}`);
+      }));
+    $("deleteBugBtn").addEventListener("click", () => {
+      bugs = bugs.filter((b) => b.id !== bug.id);
+      selectedId = null; save(); renderAll();
+      toast(`${bug.id} deleted`);
+    });
+    $("addCommentBtn").addEventListener("click", () => {
+      const text = $("commentText").value.trim();
+      if (!text) return;
+      bug.comments.push({ author: "Muneeb Asif", text, at: new Date().toISOString() });
+      bug.updatedAt = new Date().toISOString();
+      save(); renderAll();
+      toast("Comment added");
+    });
+  }
+
+  function renderBoard() {
+    $("boardEl").innerHTML = BM.STATUSES.map((status) => {
+      const col = bugs.filter((b) => b.status === status);
+      const idx = BM.STATUSES.indexOf(status);
+      return `<div class="board-col"><h4>${status}<span>${col.length}</span></h4>
+        ${col.map((bug) => `<div class="bug-card">
+          <small>${bug.id} · ${esc(bug.project)}</small>
+          <strong>${esc(bug.title)}</strong>
+          <small>${badge(bug)} ${bug.priority} · ${esc(bug.assignee)}</small>
+          <div class="move">
+            <button type="button" data-move="${bug.id}|-1" ${idx === 0 ? "disabled" : ""}>←</button>
+            <button type="button" data-move="${bug.id}|1" ${idx === BM.STATUSES.length - 1 ? "disabled" : ""}>→</button>
+          </div></div>`).join("") || '<p class="empty">Empty</p>'}
+      </div>`;
+    }).join("");
+    document.querySelectorAll("[data-move]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const [id, delta] = btn.dataset.move.split("|");
+        const bug = bugs.find((b) => b.id === id);
+        const next = BM.STATUSES[BM.STATUSES.indexOf(bug.status) + Number(delta)];
+        bugs = bugs.map((b) => (b.id === id ? BM.transition(b, next) : b));
+        save(); renderAll();
+        toast(`${id} → ${next}`);
+      }));
+  }
+
+  function renderAnalytics() {
+    const s = BM.stats(bugs);
+    $("statRate").textContent = `${s.resolutionRate}%`;
+    $("statAvgFix").textContent = s.avgResolutionHours === null ? "—" : `${s.avgResolutionHours}h`;
+    $("statResolved").textContent = s.resolved;
+    $("statProjects").textContent = Object.keys(s.byProject).length;
+    drawBars($("statusChart"), Object.entries(s.byStatus).map(([label, value]) => ({ label, value })));
+    const sevColors = { Critical: "#b3261e", High: "#e65100", Medium: "#e0a83c", Low: "#0e9f8a" };
+    drawBars($("severityChart"), Object.entries(s.bySeverity)
+      .map(([label, value]) => ({ label, value, color: sevColors[label] })));
+    drawBars($("projectChart"), Object.entries(s.byProject).map(([label, value]) => ({ label, value })));
+  }
+
+  function renderAll() {
+    renderDashboard();
+    renderBugs();
+    renderBoard();
+    renderAnalytics();
+  }
+
+  // Filters
+  $("filterStatus").innerHTML = `<option value="">All statuses</option>` +
+    BM.STATUSES.map((s) => `<option>${s}</option>`).join("");
+  $("filterSeverity").innerHTML = `<option value="">All severities</option>` +
+    BM.SEVERITIES.map((s) => `<option>${s}</option>`).join("");
+  ["bugSearch", "filterStatus", "filterSeverity", "filterProject", "bugSort"].forEach((id) =>
+    $(id).addEventListener("input", renderBugs));
+
+  // Duplicate check while typing
+  const checkDupes = () => {
+    const title = $("bugTitle").value.trim();
+    if (title.length < 8) { $("dupeWarning").innerHTML = ""; return; }
+    const dupes = BM.findDuplicates({ id: "new", title, description: $("bugDesc").value }, bugs);
+    $("dupeWarning").innerHTML = dupes.length
+      ? `<div class="dupe-warn">⚠️ Possible duplicate of ${dupes.map((d) => `<strong>${d.bug.id}</strong> "${esc(d.bug.title)}" (${d.score}% similar)`).join(", ")}. Check before submitting.</div>`
+      : "";
+  };
+  $("bugTitle").addEventListener("input", checkDupes);
+  $("bugDesc").addEventListener("input", checkDupes);
+
+  $("submitBugBtn").addEventListener("click", () => {
+    const title = $("bugTitle").value.trim();
+    if (!title) { toast("Bug title is required"); return; }
+    const bug = BM.createBug({
+      title,
+      description: $("bugDesc").value.trim(),
+      steps: $("bugSteps").value.trim(),
+      project: $("bugProject").value.trim() || "General",
+      assignee: $("bugAssignee").value.trim() || "Unassigned",
+      severity: $("bugSeverity").value,
+      priority: $("bugPriority").value,
+      tags: $("bugTags").value.split(",").map((t) => t.trim()).filter(Boolean),
+    });
+    bugs.unshift(bug);
+    selectedId = bug.id;
+    save();
+    ["bugTitle", "bugDesc", "bugSteps", "bugTags"].forEach((id) => { $(id).value = ""; });
+    $("dupeWarning").innerHTML = "";
+    toast(`Bug reported: ${bug.id}`);
+    showPage("bugs");
+  });
+
+  $("goReportBtn").addEventListener("click", () => showPage("report"));
+  $("sampleBtn").addEventListener("click", () => {
+    bugs = SAMPLES.map((b) => ({ ...b }));
+    selectedId = null; save(); renderAll();
+    toast("Sample data loaded");
+  });
+  $("exportBtn").addEventListener("click", () => {
+    const rows = [["ID", "Title", "Project", "Severity", "Priority", "Status", "Assignee", "Urgency", "Created"],
+      ...bugs.map((b) => [b.id, b.title, b.project, b.severity, b.priority, b.status,
+        b.assignee, BM.urgencyScore(b), b.createdAt])];
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    link.download = "bugmark-bugs.csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+    toast("Bugs exported as CSV");
+  });
+
+  const themeBtn = $("themeBtn");
+  const applyTheme = (theme) => {
+    document.documentElement.dataset.theme = theme;
+    themeBtn.textContent = theme === "dark" ? "☀️ Light" : "🌙 Dark";
+    localStorage.setItem("bugmark-theme", theme);
+  };
+  applyTheme(localStorage.getItem("bugmark-theme") || "light");
+  themeBtn.addEventListener("click", () => {
+    applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    renderAll();
+  });
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) =>
+      entries.forEach((e) => { if (e.isIntersecting) e.target.classList.add("visible"); }), { threshold: 0.05 });
+    document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
+  } else {
+    document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible"));
+  }
+
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest("button, .dock a");
+    if (!btn || btn.disabled) return;
+    const rect = btn.getBoundingClientRect();
+    const ripple = document.createElement("span");
+    ripple.className = "ripple";
+    const size = Math.max(rect.width, rect.height) * 2;
+    ripple.style.width = ripple.style.height = `${size}px`;
+    ripple.style.left = `${event.clientX - rect.left - size / 2}px`;
+    ripple.style.top = `${event.clientY - rect.top - size / 2}px`;
+    btn.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 650);
+  });
+
+  showPage(location.hash.slice(1) || "dashboard", false);
+})();

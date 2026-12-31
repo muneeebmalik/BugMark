@@ -41,7 +41,6 @@ btnFull.addEventListener("click", async () => {
         screenshot:  dataUrl,
         networkLogs: logs,
         consoleLogs,
-        consoleLogs,
         pageUrl:     tab.url,
         pageTitle:   tab.title,
         timestamp:   new Date().toISOString(),
@@ -111,7 +110,6 @@ btnSelect.addEventListener("click", async () => {
       await storePendingBug({
         screenshot:  croppedDataUrl,
         networkLogs: logs,
-        consoleLogs,
         consoleLogs,
         pageUrl:     tab.url,
         pageTitle:   tab.title,

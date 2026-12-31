@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BugMark — Web Bug Reporting & Project Management</title>
+    <meta name="description" content="Report, track, prioritize and resolve bugs with SLA tracking, duplicate detection, kanban board and analytics." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css?v=1" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#7c2d12" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="wrap">
+        <div class="hero-top">
+          <p class="eyebrow">🐛 BugMark</p>
+          <button id="themeBtn" type="button" class="theme-btn">🌙 Dark</button>
+        </div>
+        <h1>Find it. Track it. <span>Fix it.</span></h1>
+        <p class="lede">A web bug reporting tool with project management: severity and SLA tracking, urgency scoring, duplicate detection, a kanban board, and analytics — built for software teams.</p>
+        <div class="hero-pills" aria-hidden="true">
+          <span>🐛 Bug tracking</span><span>⏰ SLA alerts</span><span>🔁 Duplicate detection</span><span>📋 Kanban board</span><span>📊 Analytics</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap layout">
+      <section class="card reveal page" id="dashboard" data-page="dashboard">
+        <h2>🏠 Dashboard</h2>
+        <p class="note page-sub">Your project's health at a glance.</p>
+        <div class="stats-row">
+          <div class="stat"><b id="statTotal">0</b><span>Total bugs</span></div>
+          <div class="stat"><b id="statOpen">0</b><span>Open</span></div>
+          <div class="stat"><b id="statCritical">0</b><span>Critical open</span></div>
+          <div class="stat"><b id="statOverdue">0</b><span>SLA overdue</span></div>
+        </div>
+        <h3>🔥 Most urgent bugs</h3>
+        <div id="urgentList"></div>
+        <h3>👥 Open bugs by assignee</h3>
+        <canvas id="assigneeChart" class="chart" height="180"></canvas>
+        <div class="actions">
+          <button id="goReportBtn" type="button">➕ Report a bug</button>
+          <button id="sampleBtn" type="button" class="ghost">Load sample data</button>
+        </div>
+      </section>
+
+      <section class="card reveal page" id="bugs" data-page="bugs">
+        <h2>🐛 Bugs</h2>
+        <p class="note page-sub">Search, filter and open any bug to update status or comment.</p>
+        <div class="rank-controls">
+          <input id="bugSearch" type="search" placeholder="🔎 Search bugs…" />
+          <select id="filterStatus"><option value="">All statuses</option></select>
+          <select id="filterSeverity"><option value="">All severities</option></select>
+        </div>
+        <div class="rank-controls">
+          <select id="filterProject"><option value="">All projects</option></select>
+          <select id="bugSort">
+            <option value="urgency">Sort: urgency</option>
+            <option value="newest">Sort: newest</option>
+            <option value="oldest">Sort: oldest</option>
+            <option value="severity">Sort: severity</option>
+          </select>
+          <button id="exportBtn" type="button" class="ghost">⬇️ Export CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Bug</th><th>Severity</th><th>Status</th><th>Assignee</th><th>Urgency</th></tr></thead>
+            <tbody id="bugBody"></tbody>
+          </table>
+        </div>
+        <div id="bugDetail"></div>
+      </section>
+
+      <section class="card reveal page" id="report" data-page="report">
+        <h2>➕ Report a bug</h2>
+        <p class="note page-sub">Describe the problem clearly — BugMark checks for possible duplicates as you type.</p>
+        <label><span>Title</span><input id="bugTitle" type="text" placeholder="e.g. Login page crashes on submit" /></label>
+        <div id="dupeWarning"></div>
+        <label><span>Description</span><textarea id="bugDesc" rows="4" placeholder="What happens? What did you expect?"></textarea></label>
+        <label><span>Steps to reproduce</span><textarea id="bugSteps" rows="3" placeholder="1. Go to… 2. Click… 3. See error"></textarea></label>
+        <div class="compare-selects">
+          <label><span>Project</span><input id="bugProject" type="text" value="Web App" /></label>
+          <label><span>Assignee</span><input id="bugAssignee" type="text" value="Unassigned" /></label>
+        </div>
+        <div class="compare-selects">
+          <label><span>Severity</span>
+            <select id="bugSeverity"><option>Critical</option><option>High</option><option selected>Medium</option><option>Low</option></select>
+          </label>
+          <label><span>Priority</span>
+            <select id="bugPriority"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
+          </label>
+        </div>
+        <label><span>Tags (comma separated)</span><input id="bugTags" type="text" placeholder="login, crash, mobile" /></label>
+        <div class="actions">
+          <button id="submitBugBtn" type="button">🐛 Submit bug</button>
+        </div>
+      </section>
+
+      <section class="card wide reveal page" id="board" data-page="board">
+        <h2>📋 Board</h2>
+        <p class="note page-sub">Kanban view — move bugs across statuses with the arrow buttons.</p>
+        <div class="board" id="boardEl"></div>
+      </section>
+
+      <section class="card reveal page" id="analytics" data-page="analytics">
+        <h2>📊 Analytics</h2>
+        <p class="note page-sub">Resolution performance and bug distribution.</p>
+        <div class="stats-row">
+          <div class="stat"><b id="statRate">—</b><span>Resolution rate</span></div>
+          <div class="stat"><b id="statAvgFix">—</b><span>Avg fix time</span></div>
+          <div class="stat"><b id="statResolved">0</b><span>Resolved</span></div>
+          <div class="stat"><b id="statProjects">0</b><span>Projects</span></div>
+        </div>
+        <h3>Bugs by status</h3>
+        <canvas id="statusChart" class="chart" height="190"></canvas>
+        <h3>Bugs by severity</h3>
+        <canvas id="severityChart" class="chart" height="170"></canvas>
+        <h3>Bugs by project</h3>
+        <canvas id="projectChart" class="chart" height="170"></canvas>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <p>BugMark is an open-source portfolio project by Muneeb Asif — originally his final-year project concept at IISAT, rebuilt and expanded.</p>
+    </footer>
+
+    <nav class="dock" aria-label="Pages">
+      <a href="#dashboard" data-nav="dashboard">🏠 Home</a><a href="#bugs" data-nav="bugs">🐛 Bugs</a><a href="#report" data-nav="report">➕ Report</a><a href="#board" data-nav="board">📋 Board</a><a href="#analytics" data-nav="analytics">📊 Stats</a>
+    </nav>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="src/bugmark.js?v=1"></script>
+    <script src="src/app.js?v=1"></script>
+  </body>
+</html>
