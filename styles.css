@@ -589,3 +589,7 @@ main.layout{padding-top:44px}
 .logo-img{width:30px;height:30px}
 .eyebrow{font-size:1.15rem}
 .tagline{margin-left:40px;font-size:.78rem}
+.hero .wrap{padding:20px 14px}
+.hero-top,.side-nav a,.workspace-list button,.workspace-list p,.tagline{text-align:left;justify-content:flex-start;margin-left:0}
+.tagline{margin-left:40px}
+.side-nav a,.workspace-list button{padding-left:10px}
