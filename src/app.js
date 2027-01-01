@@ -898,7 +898,12 @@
       toast("Project created: "+n);
     });
     const h=document.querySelector("#projects h2"); if(h) h.textContent="🗂️ Projects — "+btn.textContent.trim();
-    document.querySelectorAll("#workspaceProjects .project-card").forEach(card=>card.addEventListener("click",()=>toast(card.querySelector("h3").textContent.trim()+" opened")));
+    document.querySelectorAll("#workspaceProjects .project-card").forEach(card=>card.addEventListener("click",()=>{
+      const title=card.querySelector("h3").textContent.trim();
+      if(title.includes("Create project")) return;
+      $("workspaceTitle").textContent=title;
+      $("workspaceProjects").innerHTML=`<article class="project-card"><h3>${title}</h3><p class="note">${card.textContent}</p><p><strong>Team members</strong></p><p class="note">Ali Raza — 6 bugs reported<br>Fatima Noor — 4 bugs reported<br>Sara Khan — 3 bugs reported</p><p><strong>Recent bugs</strong></p><p class="note">BUG-101 Login page crashes · Critical<br>BUG-104 API returns 500 · High<br>BUG-107 Session expires on upload · Medium</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Close</button></article>`;
+    }));
   });
   const showInfo=(title,body)=>{$("infoTitle").textContent=title;$("infoBody").textContent=body;$("infoModal").classList.remove("hidden")};
   (function restoreSaved(){
