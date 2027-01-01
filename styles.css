@@ -274,3 +274,5 @@ main.layout{grid-template-columns:minmax(0,1120px);justify-content:start}
 canvas{max-height:320px}
 [data-theme="dark"] .api-box{background:#1d1d47;color:#eceaf7}
 [data-theme="dark"] .stat{background:#1d1d47;color:#eceaf7}
+
+.chart{width:100%;display:block}
