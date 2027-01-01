@@ -139,7 +139,7 @@ section[id]{scroll-margin-top:20px}
 ::selection{background:rgba(224,168,60,.45)}
 ::-webkit-scrollbar{width:11px;height:11px}
 ::-webkit-scrollbar-thumb{background:linear-gradient(var(--blue),var(--teal));border-radius:999px;border:3px solid var(--bg)}
-@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.stats-row{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.headline{flex-direction:column;text-align:center}.card{padding:20px;border-radius:20px}
   .dock a{padding:9px 12px;font-size:.88rem}.hero{padding:44px 0 74px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.reveal{opacity:1;transform:none}}
@@ -665,3 +665,12 @@ main.layout{padding-top:44px}
 .workspace-projects{display:grid;gap:12px;margin:14px 0;max-height:60vh;overflow-y:auto}
 #devChecks{display:flex;flex-wrap:wrap;gap:8px;max-height:90px;overflow-y:auto;border:1px solid #e5e0f5;border-radius:12px;padding:10px}
 .project-card{cursor:pointer}
+
+/* Accessibility + polish (audit pass) */
+.skip-link{position:absolute;left:-9999px;top:0;background:#4c1d95;color:#fff;padding:10px 16px;z-index:200;border-radius:0 0 12px 0}
+.skip-link:focus{left:0}
+:focus-visible{outline:3px solid #a78bfa;outline-offset:2px}
+.file-label{cursor:pointer;display:inline-flex;align-items:center;padding:8px 14px;border-radius:999px;border:1px solid var(--border,#e5e0f5)}
+.board-col{min-height:120px}
+.bug-card[draggable="true"]{cursor:grab}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
