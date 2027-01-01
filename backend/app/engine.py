@@ -1,7 +1,10 @@
 """BugMark engine: urgency, SLA, duplicate detection, statistics."""
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+
+Bug = dict[str, Any]  # payload shape mirrors src/bugmark.js @typedef Bug
 
 STATUSES = ["Inbox", "Open", "In Progress", "In Review", "Resolved", "Closed"]
 SEVERITIES = ["Critical", "High", "Medium", "Low"]
@@ -9,6 +12,58 @@ PRIORITIES = ["P0", "P1", "P2", "P3"]
 SLA_HOURS = {"Critical": 24, "High": 72, "Medium": 168, "Low": 336}
 SEVERITY_WEIGHT = {"Critical": 40, "High": 30, "Medium": 18, "Low": 8}
 PRIORITY_WEIGHT = {"P0": 35, "P1": 25, "P2": 15, "P3": 5}
+WORKSPACE_PROJECTS: dict[str, list[str]] = {
+    "Mobile App": ["Android App", "iOS App", "Push Service", "Offline Sync", "App Analytics"],
+    "Web Platform": ["Customer Portal", "Admin Dashboard", "Landing Pages", "SEO Tools", "Web Analytics", "Web App", "Website"],
+    "API & Backend": ["Auth Service", "Payments API", "Search Service", "Notifications", "File Storage", "API"],
+    "Design System": ["UI Components", "Icons Library", "Brand Kit", "Design Tokens", "Prototypes"],
+    "E-commerce": ["Storefront", "Cart & Checkout", "Orders", "Inventory", "Seller Center", "Guest reports"],
+    "Default": ["General"],
+}
+
+
+def slug_id(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", str(name or "general").lower().replace("&", "and"))
+    return slug.strip("-") or "general"
+
+
+def workspace_for_project(project: str) -> Optional[str]:
+    for ws, projects in WORKSPACE_PROJECTS.items():
+        if project in projects:
+            return ws
+    return None
+
+
+def integrity_errors(bug: Bug) -> list[str]:
+    errors: list[str] = []
+    owner = workspace_for_project(bug.get("project", ""))
+    ws = bug.get("workspace") or "Default"
+    if owner and ws != "Default" and ws != owner:
+        errors.append(f'Project "{bug.get("project")}" belongs to workspace "{owner}", not "{ws}"')
+    if bug.get("workspaceId") and bug["workspaceId"] != slug_id(ws):
+        errors.append("workspaceId does not match workspace")
+    if bug.get("projectId") and bug["projectId"] != slug_id(bug.get("project") or "General"):
+        errors.append("projectId does not match project")
+    return errors
+
+
+def business_hours_between(start: datetime, end: datetime,
+                           work_start: int = 9, work_end: int = 17) -> float:
+    """Mon-Fri work-hours between two datetimes (mirrors JS engine)."""
+    if end <= start:
+        return 0.0
+    hours, cursor = 0.0, start
+    while cursor < end:
+        day_end = cursor.replace(hour=work_end, minute=0, second=0, microsecond=0)
+        seg_end = min(end, day_end)
+        if cursor.weekday() < 5:
+            seg_start = cursor
+            if seg_start.hour < work_start:
+                seg_start = seg_start.replace(hour=work_start, minute=0, second=0, microsecond=0)
+            if seg_end > seg_start:
+                hours += (seg_end - seg_start).total_seconds() / 3600
+        cursor = (cursor + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return round(hours, 2)
 
 
 def _parse_dt(value):
@@ -17,23 +72,30 @@ def _parse_dt(value):
     return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
 
 
-def is_open(bug):
+def is_open(bug: Bug) -> bool:
     return bug.get("status") not in ("Resolved", "Closed")
 
 
-def age_hours(bug, now=None):
+def age_hours(bug: Bug, now: Optional[datetime] = None) -> float:
     now = now or datetime.now(timezone.utc)
     return max(0.0, (now - _parse_dt(bug["createdAt"])).total_seconds() / 3600)
 
 
-def is_overdue(bug, now=None):
-    return is_open(bug) and age_hours(bug, now) > SLA_HOURS[bug["severity"]]
+def sla_age_hours(bug: Bug, now: Optional[datetime] = None, business_hours: bool = False) -> float:
+    now = now or datetime.now(timezone.utc)
+    if business_hours:
+        return business_hours_between(_parse_dt(bug["createdAt"]), now)
+    return age_hours(bug, now)
 
 
-def urgency_score(bug, now=None):
+def is_overdue(bug: Bug, now: Optional[datetime] = None, business_hours: bool = False) -> bool:
+    return is_open(bug) and sla_age_hours(bug, now, business_hours) > SLA_HOURS[bug["severity"]]
+
+
+def urgency_score(bug: Bug, now: Optional[datetime] = None, business_hours: bool = False) -> int:
     if not is_open(bug):
         return 0
-    sla_ratio = min(1.5, age_hours(bug, now) / SLA_HOURS[bug["severity"]])
+    sla_ratio = min(1.5, sla_age_hours(bug, now, business_hours) / SLA_HOURS[bug["severity"]])
     score = SEVERITY_WEIGHT[bug["severity"]] + PRIORITY_WEIGHT[bug["priority"]] + sla_ratio * 25
     return min(100, round(score))
 
@@ -42,7 +104,7 @@ def _tokens(text=""):
     return {w for w in re.sub(r"[^a-z0-9 ]", " ", str(text).lower()).split() if len(w) > 2}
 
 
-def similarity(a, b):
+def similarity(a: Bug, b: Bug) -> int:
     ta = _tokens(f"{a.get('title','')} {a.get('description','')}")
     tb = _tokens(f"{b.get('title','')} {b.get('description','')}")
     if not ta or not tb:
@@ -50,18 +112,18 @@ def similarity(a, b):
     return round(len(ta & tb) / len(ta | tb) * 100)
 
 
-def find_duplicates(candidate, bugs, threshold=25):
+def find_duplicates(candidate: Bug, bugs: list[Bug], threshold: int = 25) -> list[dict]:
     entries = [{"bug": b, "score": similarity_v2(candidate, b)}
                for b in bugs if b.get("id") != candidate.get("id")]
     return sorted((e for e in entries if e["score"] >= threshold),
                   key=lambda e: e["score"], reverse=True)
 
 
-def enrich(bug, now=None):
+def enrich(bug: Bug, now: Optional[datetime] = None) -> Bug:
     return {**bug, "urgency": urgency_score(bug, now), "overdue": is_overdue(bug, now)}
 
 
-def stats(bugs, now=None):
+def stats(bugs: list[Bug], now: Optional[datetime] = None) -> dict:
     by_status = {s: 0 for s in STATUSES}
     by_severity = {s: 0 for s in SEVERITIES}
     by_project, by_assignee, resolved_hours = {}, {}, []
@@ -89,7 +151,7 @@ def stats(bugs, now=None):
     }
 
 
-def suggest_severity(bug):
+def suggest_severity(bug: Bug) -> str:
     logs = bug.get("networkLogs") or []
     server_errors = sum(1 for l in logs if (l.get("statusCode") or 0) >= 500)
     text = f"{bug.get('title','')} {bug.get('description','')} {bug.get('pageUrl','')}".lower()
@@ -102,7 +164,7 @@ def suggest_severity(bug):
     return "Medium"
 
 
-def root_cause_hints(bug):
+def root_cause_hints(bug: Bug) -> list[str]:
     hints, logs = [], bug.get("networkLogs") or []
     codes = [l.get("statusCode") or 0 for l in logs]
     if any(c >= 500 for c in codes):
@@ -144,7 +206,7 @@ def _tokens_v2(text: str = "") -> set:
     return out
 
 
-def similarity_v2(a, b) -> int:
+def similarity_v2(a: Bug, b: Bug) -> int:
     """Stemmed, synonym-aware Jaccard (title weighted by repetition)."""
     ta = _tokens_v2(f"{a.get('title','')} {a.get('title','')} {a.get('description','')}")
     tb = _tokens_v2(f"{b.get('title','')} {b.get('title','')} {b.get('description','')}")
