@@ -75,6 +75,12 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
   function save() { localStorage.setItem("bugmark-bugs", JSON.stringify(bugs)); }
+  const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch { return d; } };
+  const lsSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  let selectedWorkspace = null;
+  let heatMode = "created";
+  const dueOf = (b) => b.dueDate ? new Date(b.dueDate + "T12:00:00")
+    : new Date(new Date(b.createdAt).getTime() + (BM.SLA_HOURS[b.severity] || 168) * 36e5);
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -331,29 +337,75 @@
   }
   function renderProjects() {
     const list = visibleBugs();
-    const projects = [...new Set(list.map((b) => b.project || "General"))];
-    $("projectGrid").innerHTML = projects.map((project) => {
-      const items = list.filter((b) => (b.project || "General") === project);
+    const deleted = lsGet("bugmark-deleted-projects", []);
+    const projects = [...new Set(list.map((b) => b.project || "General"))].filter((p) => !deleted.includes(p));
+    const saved = lsGet("bugmark-projects", []).filter((p) => !deleted.includes(p.name));
+    const card = (project, items, extra = "") => {
       const open = items.filter(BM.isOpen);
       const critical = open.filter((b) => b.severity === "Critical").length;
       const done = items.length - open.length;
       const pct = items.length ? Math.round(done / items.length * 100) : 0;
       const members = [...new Set(items.map((b) => b.assignee).filter(Boolean))];
-      return `<article class="project-card" data-project="${esc(project)}">
-        <h3>📁 ${esc(project)}</h3>
+      const status = !items.length ? "active" : pct === 100 ? "completed"
+        : open.some((b) => ["In Progress", "In Review"].includes(b.status)) ? "active" : "onhold";
+      return `<article class="project-card" data-project="${esc(project)}" data-status="${status}">
+        <h3>📁 ${esc(project)}</h3>${extra}
         <p>${items.length} bugs · ${open.length} open · ${critical} critical</p>
         <div class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></div>
         <small>${pct}% resolved</small>
         <div class="avatar-stack">${members.map(avatarFor).join("")}</div>
+        <button type="button" class="btn ghost" data-delete-project="${esc(project)}">Delete project</button>
       </article>`;
-    }).join("") || '<p class="empty">No projects in this workspace yet.</p>';
-    $("projectGrid").querySelectorAll("[data-project]").forEach((card) =>
-      card.addEventListener("click", () => {
-        const search = $("bugSearch");
-        if (search) search.value = card.dataset.project;
-        showPage("bugs");
-        renderBugs();
+    };
+    $("projectGrid").innerHTML =
+      saved.map((p) => card(p.name, list.filter((b) => b.project === p.name),
+        `<p class="note">Workspace: ${esc(p.workspace || "—")} · Assigned to: ${esc((p.assignees || []).join(", ") || "—")}</p>`)).join("") +
+      projects.filter((p) => !saved.some((s) => s.name === p))
+        .map((project) => card(project, list.filter((b) => (b.project || "General") === project))).join("")
+      || '<p class="empty">No projects in this workspace yet.</p>';
+    $("projectGrid").querySelectorAll("[data-delete-project]").forEach((btn) =>
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const name = btn.dataset.deleteProject;
+        if (!confirm(`Delete project "${name}"? It will stay deleted after refresh.`)) return;
+        lsSet("bugmark-deleted-projects", [...new Set([...lsGet("bugmark-deleted-projects", []), name])]);
+        lsSet("bugmark-projects", lsGet("bugmark-projects", []).filter((p) => p.name !== name));
+        renderProjects(); toast("Project deleted: " + name);
       }));
+    $("projectGrid").querySelectorAll("[data-project]").forEach((cardEl) =>
+      cardEl.addEventListener("click", () => openProjectDetail(cardEl.dataset.project)));
+    applyProjectTab();
+  }
+  function openProjectDetail(project) {
+    const items = bugs.filter((b) => (b.project || "General") === project);
+    const open = items.filter(BM.isOpen);
+    const pct = items.length ? Math.round((items.length - open.length) / items.length * 100) : 0;
+    const byPerson = {};
+    items.forEach((b) => { byPerson[b.assignee || "Unassigned"] = (byPerson[b.assignee || "Unassigned"] || 0) + 1; });
+    $("workspaceTitle").textContent = "📁 " + project;
+    $("workspaceProjects").innerHTML = `<article class="project-card">
+      <h3>${esc(project)}</h3>
+      <p class="note">${items.length} bugs · ${open.length} open · ${pct}% finished</p>
+      <div class="progress"><i style="width:${pct}%"></i></div>
+      <p><strong>Team members</strong></p>
+      <p class="note">${Object.entries(byPerson).map(([n, c]) => `${esc(n)} — ${c} bugs`).join("<br>") || "No team yet"}</p>
+      <p><strong>Recent bugs</strong></p>
+      <p class="note">${items.slice(0, 6).map((b) => `${b.id} ${esc(b.title)} · ${b.severity} · ${b.status}`).join("<br>") || "No bugs reported yet"}</p>
+      <button type="button" class="btn" id="detailViewBugs">View bugs</button>
+      <button type="button" class="btn ghost" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Close</button>
+    </article>`;
+    $("workspaceModal").classList.remove("hidden");
+    $("detailViewBugs")?.addEventListener("click", () => {
+      $("workspaceModal").classList.add("hidden");
+      const search = $("bugSearch"); if (search) search.value = project;
+      showPage("bugs"); renderBugs();
+    });
+  }
+  function applyProjectTab() {
+    const label = document.querySelector("#projectTabs button.active")?.textContent.trim() || "All Projects";
+    const want = { "Active": "active", "On Hold": "onhold", "Completed": "completed", "Archived": "archived" }[label];
+    document.querySelectorAll("#projectGrid [data-project]").forEach((c) =>
+      c.style.display = (!want || c.dataset.status === want) ? "" : "none");
   }
   function renderMembers() {
     $("memberList").innerHTML = MEMBERS.map((member) => {
@@ -440,7 +492,7 @@
       ["✉️ Email", "Daily digest", true],
     ];
     $("integrationGrid").innerHTML = tools.map(([name, desc, on]) => `
-      <article class="project-card"><h3>${name}</h3><p>${desc}</p>
+      <article class="project-card" data-connected="${on}"><h3>${name}</h3><p>${desc}</p>
       <button type="button" class="${on ? "" : "ghost"}" data-integration="${name}">${on ? "✓ Connected" : "Connect"}</button>
       <small class="demo-note">Demo button — shows Connected for preview, not actually connected. Connect your account to enable.</small></article>`).join("");
     $("integrationGrid").querySelectorAll("[data-integration]").forEach((btn) =>
@@ -448,8 +500,15 @@
         const connected = btn.textContent.includes("Connected");
         btn.textContent = connected ? "Connect" : "✓ Connected";
         btn.classList.toggle("ghost", connected);
+        btn.closest("[data-connected]").dataset.connected = String(!connected); applyIntegrationTab();
         toast(`${btn.dataset.integration} ${connected ? "disconnected" : "connected"}`);
       }));
+  }
+  function applyIntegrationTab() {
+    const label = document.querySelector("#integrationTabs button.active")?.textContent.trim() || "All";
+    document.querySelectorAll("#integrationGrid [data-connected]").forEach((c) =>
+      c.style.display = label === "Connected" ? (c.dataset.connected === "true" ? "" : "none")
+        : label === "Available" ? (c.dataset.connected === "false" ? "" : "none") : "");
   }
   function renderInsights() {
     const open = bugs.filter(BM.isOpen);
@@ -487,13 +546,20 @@
 
   function renderHeatmap() {
     const days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-    let seed = 7;
-    const rand = () => { seed = (seed * 37 + 11) % 97; return seed / 97; };
-    $("activityHeatmap").innerHTML = days.map((day) =>
-      `<span class="heat-day">${day}</span>` + Array.from({length:12},(_,h)=>{
-        const v = Math.round(rand()*4);
-        return `<span class="heat-sq lvl${v}" title="${day} ${h*2}:00"></span>`;
-      }).join("")).join("");
+    const grid = Array.from({ length: 7 }, () => Array(12).fill(0));
+    let total = 0;
+    bugs.forEach((b) => {
+      const when = heatMode === "resolved" ? b.resolvedAt : b.createdAt;
+      if (!when) return;
+      const d = new Date(when);
+      grid[(d.getDay() + 6) % 7][Math.floor(d.getHours() / 2)] += 1; total += 1;
+    });
+    const max = Math.max(1, ...grid.flat());
+    $("activityHeatmap").innerHTML = days.map((day, di) =>
+      `<span class="heat-day">${day}</span>` + grid[di].map((v, h) =>
+        `<span class="heat-sq lvl${v ? Math.min(4, Math.ceil(v / max * 4)) : 0}" title="${day} ${h * 2}:00–${h * 2 + 2}:00 · ${v} bug${v === 1 ? "" : "s"}"></span>`).join("")).join("");
+    const note = $("heatTotal");
+    if (note) note.textContent = `Total ${heatMode}: ${total}`;
   }
   function calendarHtml() {
     const now = new Date();
@@ -501,22 +567,37 @@
     const first = new Date(year, month, 1);
     const daysInMonth = new Date(year, month+1, 0).getDate();
     const startDay = (first.getDay()+6)%7;
+    const dueByDay = {};
+    bugs.filter(BM.isOpen).forEach((b) => {
+      const due = dueOf(b);
+      if (due.getFullYear() === year && due.getMonth() === month)
+        (dueByDay[due.getDate()] = dueByDay[due.getDate()] || []).push(b);
+    });
     let cells = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<b>${d}</b>`).join("");
     for(let i=0;i<startDay;i++) cells += "<span></span>";
     for(let d=1; d<=daysInMonth; d++){
       const today = d===now.getDate() ? " today" : "";
-      const dot = d%5===0 ? '<i class="cal-dot red"></i>' : d%3===0 ? '<i class="cal-dot purple"></i>' : "";
-      cells += `<span class="cal-day${today}">${d}${dot}</span>`;
+      const due = dueByDay[d] || [];
+      const dot = due.length ? `<i class="cal-dot ${due.some(b=>b.severity==="Critical") ? "red" : "purple"}"></i>` : "";
+      const title = due.length ? ` title="${esc(due.map(b=>b.id+" "+b.title).join(" · "))}"` : "";
+      cells += `<span class="cal-day${today}"${title}>${d}${dot}${due.length ? `<small>${due.length}</small>` : ""}</span>`;
     }
     return cells;
   }
   function renderCalendar() {
     const label = new Date().toLocaleDateString([], {month:"long", year:"numeric"});
     if($("calendarMonth")) $("calendarMonth").textContent = label;
+    if($("bigCalendarMonth")) $("bigCalendarMonth").textContent = label;
     if($("miniCalendar")) $("miniCalendar").innerHTML = calendarHtml();
     if($("bigCalendar")) $("bigCalendar").innerHTML = calendarHtml();
-    if($("deadlineList")) $("deadlineList").innerHTML = bugs.filter(BM.isOpen).slice(0,5).map(b=>
-      `<div class="member-row"><span class="badge ${b.severity}">${b.severity}</span><span><strong>${esc(b.title)}</strong><small>${b.id} · ${b.assignee||"Unassigned"}</small></span></div>`).join("");
+    const upcoming = bugs.filter(BM.isOpen)
+      .map((b) => ({ b, due: dueOf(b) })).sort((x, y) => x.due - y.due);
+    const weekEnd = Date.now() + 7 * DAY;
+    const thisWeek = upcoming.filter(({ due }) => due.getTime() <= weekEnd).length;
+    if($("deadlineCount")) $("deadlineCount").textContent =
+      `${thisWeek} deadline${thisWeek === 1 ? "" : "s"} in the next 7 days`;
+    if($("deadlineList")) $("deadlineList").innerHTML = upcoming.slice(0,5).map(({b, due})=>
+      `<div class="member-row"><span class="badge ${b.severity}">${b.severity}</span><span><strong>${esc(b.title)}</strong><small>${b.id} · ${esc(b.assignee||"Unassigned")} · due ${due.toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"})}</small></span></div>`).join("");
   }
   function renderWorkload() {
     const devs = MEMBERS.slice(0,5);
@@ -576,7 +657,7 @@
     renderSprint();
     renderActivity();
     renderSla();
-    renderIntegrations();
+    renderIntegrations(); applyIntegrationTab(); updateWorkspaceCounts();
     renderInsights();
     renderHeatmap();
     renderCalendar();
@@ -876,19 +957,44 @@
     "Design System": ["UI Components","Icons Library","Brand Kit","Design Tokens","Prototypes"],
     "E-commerce": ["Storefront","Cart & Checkout","Orders","Inventory","Seller Center"],
   };
+  function updateWorkspaceCounts() {
+    document.querySelectorAll(".workspace-list [data-ws]").forEach((btn) => {
+      const name = btn.dataset.wsName || btn.textContent.replace(/[0-9]/g, "").trim();
+      btn.dataset.wsName = name;
+      const count = bugs.filter((b) => b.project === name).length
+        + lsGet("bugmark-projects", []).filter((p) => p.workspace === name).length;
+      const badge = btn.querySelector("b"); if (badge) badge.textContent = count;
+    });
+  }
+  function deleteWorkspaceByName(name) {
+    if (!name) return toast("First click a workspace to select it, then delete.");
+    if (!confirm(`Delete workspace "${name}"?`)) return false;
+    document.querySelectorAll(".workspace-list [data-ws]").forEach((btn) => {
+      if ((btn.dataset.wsName || btn.textContent.replace(/[0-9]/g, "").trim()) === name) btn.remove();
+    });
+    lsSet("bugmark-workspaces", lsGet("bugmark-workspaces", []).filter((x) => x !== name));
+    lsSet("bugmark-deleted-workspaces", [...new Set([...lsGet("bugmark-deleted-workspaces", []), name])]);
+    if (selectedWorkspace === name) selectedWorkspace = null;
+    $("workspaceModal")?.classList.add("hidden");
+    toast("Workspace deleted: " + name);
+    return true;
+  }
   const TEAM = ["Ali Raza","Fatima Noor","Sara Khan","Hassan Tariq","Ahmed Khan","Ayesha Malik","Bilal Ahmed","Zainab Tariq","Usman Ghani","Hira Shahid","Omar Farooq","Maryam Aslam","Hamza Iqbal","Noor Fatima"];
   document.querySelector(".workspace-list")?.addEventListener("click", (event) => { const btn = event.target.closest("[data-ws]"); if (!btn) return;
     const select = $("workspaceSelect");
     if (select) select.value = btn.dataset.ws;
     renderAll();
-    const wsName = btn.textContent.replace(/[0-9]/g,"").trim();
+    const wsName = btn.dataset.wsName || btn.textContent.replace(/[0-9]/g,"").trim();
+    selectedWorkspace = wsName;
     $("workspaceTitle").textContent = wsName + " — Projects";
     $("workspaceProjects").innerHTML = ((WORKSPACE_PROJECTS[wsName]||[]).map((p,i)=>{
       const team = TEAM.slice(i*2, i*2+3);
       const done = 35 + i*13;
-      return `<article class="project-card"><h3>📁 ${p}</h3><p class="note">Team: ${team.join(", ")}</p><p class="note">Bugs reported: ${4+i*3} · Finished: ${done}%</p><div class="progress"><i style="width:${done}%"></i></div></article>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><input id="modalProjectName" type="text" placeholder="Project name"><button type="button" class="btn" id="modalCreateProject">Create project</button></article>`;
+      return `<article class="project-card" data-modal-project="${p}"><h3>📁 ${p}</h3><p class="note">Team: ${team.join(", ")}</p><p class="note">Bugs reported: ${4+i*3} · Finished: ${done}%</p><div class="progress"><i style="width:${done}%"></i></div></article>`;
+    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><input id="modalProjectName" type="text" placeholder="Project name"><button type="button" class="btn" id="modalCreateProject">Create project</button>
+      <button type="button" class="btn ghost" id="modalDeleteWorkspace">Delete this workspace</button></article>`;
     $("workspaceModal").classList.remove("hidden");
+    $("modalDeleteWorkspace")?.addEventListener("click",()=>deleteWorkspaceByName(wsName));
     $("modalCreateProject")?.addEventListener("click",()=>{
       const n=$("modalProjectName").value.trim(); if(!n) return toast("Please enter a project name");
       const card=document.createElement("article");card.className="project-card";
@@ -898,23 +1004,47 @@
       toast("Project created: "+n);
     });
     const h=document.querySelector("#projects h2"); if(h) h.textContent="🗂️ Projects — "+btn.textContent.trim();
-    document.querySelectorAll("#workspaceProjects .project-card").forEach(card=>card.addEventListener("click",()=>{
-      const title=card.querySelector("h3").textContent.trim();
-      if(title.includes("Create project")) return;
-      $("workspaceTitle").textContent=title;
-      $("workspaceProjects").innerHTML=`<article class="project-card"><h3>${title}</h3><p class="note">${card.textContent}</p><p><strong>Team members</strong></p><p class="note">Ali Raza — 6 bugs reported<br>Fatima Noor — 4 bugs reported<br>Sara Khan — 3 bugs reported</p><p><strong>Recent bugs</strong></p><p class="note">BUG-101 Login page crashes · Critical<br>BUG-104 API returns 500 · High<br>BUG-107 Session expires on upload · Medium</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Close</button></article>`;
+    document.querySelectorAll("#workspaceProjects [data-modal-project]").forEach(card=>card.addEventListener("click",()=>{
+      const name = card.dataset.modalProject;
+      const items = bugs.filter((b) => b.project === wsName || b.project === name);
+      const open = items.filter(BM.isOpen);
+      const byPerson = {};
+      items.forEach((b) => { byPerson[b.assignee || "Unassigned"] = (byPerson[b.assignee || "Unassigned"] || 0) + 1; });
+      $("workspaceTitle").textContent = "📁 " + name;
+      $("workspaceProjects").innerHTML = `<article class="project-card">
+        <h3>${esc(name)}</h3>
+        <p class="note">${esc(card.querySelector(".note")?.textContent || "")}</p>
+        <p class="note">Workspace: ${esc(wsName)} · ${items.length} bugs in workspace · ${open.length} open</p>
+        <p><strong>Team members</strong></p>
+        <p class="note">${Object.entries(byPerson).map(([n,c])=>`${esc(n)} — ${c} bugs`).join("<br>") || "No bugs assigned yet"}</p>
+        <p><strong>Recent bugs</strong></p>
+        <p class="note">${items.slice(0,6).map(b=>`${b.id} ${esc(b.title)} · ${b.severity} · ${b.status}`).join("<br>") || "No bugs reported yet"}</p>
+        <button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Close</button>
+      </article>`;
     }));
   });
   const showInfo=(title,body)=>{$("infoTitle").textContent=title;$("infoBody").textContent=body;$("infoModal").classList.remove("hidden")};
   (function restoreSaved(){
+    lsGet("bugmark-deleted-workspaces", []).forEach((name) =>
+      document.querySelectorAll(".workspace-list [data-ws]").forEach((btn) => {
+        if (btn.textContent.replace(/[0-9]/g, "").trim() === name) btn.remove();
+      }));
     JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]").forEach(n=>{const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${n} <b>0</b>`;document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace")?.appendChild(opt)});
-    JSON.parse(localStorage.getItem("bugmark-projects")||"[]").forEach(p=>{const card=document.createElement("article");card.className="project-card";card.innerHTML=`<h3>📁 ${p.name}</h3><p class="note">Workspace: ${p.workspace}</p><p class="note">Assigned to: ${(p.assignees||[]).join(", ")}</p><button type="button" class="btn ghost" onclick="this.closest('.project-card').remove()">Delete project</button>`;$("projectGrid")?.prepend(card)});
     const role=(window.BugMarkUser||{}).role;
     if(role==="Developer"||role==="Tester"){["createWorkspace","deleteWorkspace","createProject"].forEach(id=>{const el=$(id);if(el)el.style.display="none"})}
   })();
-  $("createWorkspace")?.addEventListener("click",()=>{const n=$("newWorkspace").value.trim();if(!n)return toast("Please enter a workspace name");const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${n} <b>0</b>`;document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace").appendChild(opt);$("newWorkspace").value="";const saved=JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]");saved.push(n);localStorage.setItem("bugmark-workspaces",JSON.stringify(saved));toast("Workspace created: "+n)});
-  $("deleteWorkspace")?.addEventListener("click",()=>{if(!confirm("Delete the last workspace?"))return;const list=document.querySelectorAll(".workspace-list button");const last=list[list.length-1];if(last){const n=last.textContent.trim();last.remove();toast("Workspace deleted: "+n)}});
-  $("createProject")?.addEventListener("click",()=>{const n=$("newProject").value.trim();if(!n)return toast("Please enter a project name");const card=document.createElement("article");card.className="project-card";card.innerHTML=`<h3>📁 ${n}</h3><p class="note">Workspace: ${$("projectWorkspace").value}</p><p class="note">Assigned to: ${[...document.querySelectorAll("#devChecks input:checked")].map(i=>i.value).join(", ")||"—"}</p><button type="button" class="btn ghost" onclick="this.closest('.project-card').remove()">Delete project</button><p class="note">0 bugs · 0 open · 0 critical</p><div class="progress"><i style="width:0%"></i></div><p class="note">New project</p>`;$("projectGrid").prepend(card);$("newProject").value="";const savedP=JSON.parse(localStorage.getItem("bugmark-projects")||"[]");savedP.push({name:n,workspace:$("projectWorkspace").value,assignees:[...document.querySelectorAll("#devChecks input:checked")].map(i=>i.value)});localStorage.setItem("bugmark-projects",JSON.stringify(savedP));toast("Project created: "+n)});
+  $("createWorkspace")?.addEventListener("click",()=>{const n=$("newWorkspace").value.trim();if(!n)return toast("Please enter a workspace name");const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.dataset.wsName=n;li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${n} <b>0</b>`;document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace").appendChild(opt);lsSet("bugmark-deleted-workspaces",lsGet("bugmark-deleted-workspaces",[]).filter(x=>x!==n));$("newWorkspace").value="";const saved=JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]");saved.push(n);localStorage.setItem("bugmark-workspaces",JSON.stringify(saved));toast("Workspace created: "+n)});
+  $("deleteWorkspace")?.addEventListener("click",()=>deleteWorkspaceByName(selectedWorkspace));
+  $("createProject")?.addEventListener("click",()=>{
+    const n=$("newProject").value.trim(); if(!n) return toast("Please enter a project name");
+    const assignees=[...document.querySelectorAll("#devChecks input:checked")].map(i=>i.value);
+    lsSet("bugmark-deleted-projects", lsGet("bugmark-deleted-projects", []).filter(x=>x!==n));
+    const savedP=lsGet("bugmark-projects",[]).filter(p=>p.name!==n);
+    savedP.push({name:n,workspace:$("projectWorkspace").value,assignees});
+    lsSet("bugmark-projects",savedP);
+    $("newProject").value=""; renderProjects(); updateWorkspaceCounts();
+    toast("Project created: "+n);
+  });
   $("bellBtn")?.addEventListener("click",()=>showInfo("Notifications","2 critical bugs need attention. SLA overdue: 2. New guest report in Inbox."));
   $("helpBtn")?.addEventListener("click",()=>showInfo("Help & Support","Report bugs from the Chrome extension, triage them in My Bugs, and track fixes on the Board. Press Ctrl+K to search."));
   $("upgradeBtn")?.addEventListener("click",()=>showInfo("BugMark Pro","Pro plan will be available soon. Advanced analytics, forecasting and unlimited workspaces are coming."));
@@ -937,9 +1067,26 @@
         }
         toast(label === "Test Run" ? "Test Run: bugs verified by testers" : label === "Insights" ? "Insights: see Analytics page" : label);
         if (label === "Insights") showPage("analytics");
-      } else toast(label);
+      } else if (tabs.id === "projectTabs") { applyProjectTab(); toast(label); }
+      else if (tabs.id === "integrationTabs") { applyIntegrationTab(); toast(label); }
+      else toast(label);
     }));
   });
 
+  $("last7Btn")?.addEventListener("click",()=>toast("Showing last 7 days"));
+  $("regenKeyBtn")?.addEventListener("click",()=>toast("New API key generated (demo)"));
+  $("webhookBtn")?.addEventListener("click",()=>toast($("webhookUrl")?.value?"Webhook saved (demo)":"Please enter a webhook URL"));
+  $("scheduleReportBtn")?.addEventListener("click",()=>toast("Weekly report scheduled for Monday 9 AM (demo)"));
+  $("exportCsvBtn")?.addEventListener("click",()=>$("exportBtn")?.click());
+  $("exportPdfBtn")?.addEventListener("click",()=>window.print());
+  document.querySelectorAll("[data-heat-mode]").forEach((el) =>
+    el.addEventListener("click", () => {
+      heatMode = el.dataset.heatMode;
+      document.querySelectorAll("[data-heat-mode]").forEach((x) =>
+        x.classList.toggle("active", x === el));
+      renderHeatmap();
+      if ($("analyticsHeatmap")) $("analyticsHeatmap").innerHTML = $("activityHeatmap")?.innerHTML || "";
+    }));
+  updateWorkspaceCounts();
   showPage(location.hash.slice(1) || "dashboard", false);
 })();
