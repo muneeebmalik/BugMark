@@ -604,7 +604,7 @@
       if (showToast) toast(fresh.length ? `${fresh.length} new report(s) synced` : "Dashboard is up to date");
     } catch {
       $("apiStatus").textContent =
-        "⚪ API not reachable. Start the backend (uvicorn app.main:app) — extension reports queue offline until then.";
+        "⚪ Extension offline — reports queue safely and sync when the API is reachable.";
       if (showToast) toast("API not reachable yet");
     }
   }
