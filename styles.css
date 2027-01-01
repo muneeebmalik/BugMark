@@ -304,3 +304,6 @@ canvas{max-height:320px}
 [data-theme="dark"] .smart-panel{background:#241254;border-color:#4c2a9e;color:#eceaf7}
 [data-theme="dark"] table{color:#eceaf7}
 [data-theme="dark"] .footer{color:#8b8bb5}
+
+.weekly-report{background:#f6f7fb;border:1px solid var(--line);border-radius:16px;padding:16px;white-space:pre-wrap;font:13px/1.65 ui-monospace,monospace}
+[data-theme="dark"] .weekly-report{background:#10102e}

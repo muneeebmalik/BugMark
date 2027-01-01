@@ -280,11 +280,47 @@
     drawBars($("projectChart"), Object.entries(s.byProject).map(([label, value]) => ({ label, value })));
   }
 
+  function renderWeekly() {
+    const el = $("weeklyReport");
+    if (!el) return;
+    const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+    const recent = bugs.filter((b) => new Date(b.createdAt).getTime() >= weekAgo);
+    const resolved = bugs.filter((b) => ["Resolved", "Closed"].includes(b.status));
+    const critical = bugs.filter((b) => b.severity === "Critical" && !["Resolved", "Closed"].includes(b.status));
+    const overdue = bugs.filter((b) => BM.isOverdue?.(b));
+    const lines = [
+      `BugMark weekly report — ${new Date().toLocaleDateString()}`,
+      `New bugs (7 days): ${recent.length}`,
+      `Open now: ${bugs.filter((b) => !["Resolved", "Closed"].includes(b.status)).length}`,
+      `Resolved/closed total: ${resolved.length}`,
+      `Critical still open: ${critical.length}${critical.length ? " (" + critical.map((b) => b.id).join(", ") + ")" : ""}`,
+      `SLA overdue: ${overdue.length}`,
+      "",
+      "Most urgent:",
+      ...bugs.filter((b) => !["Resolved", "Closed"].includes(b.status)).sort((x, y) => BM.urgencyScore(y) - BM.urgencyScore(x))
+        .slice(0, 3).map((b) => `- ${b.id} ${b.title} [${b.severity}, ${b.status}, ${b.assignee || "Unassigned"}]`),
+    ];
+    el.textContent = lines.join("\n");
+  }
+  $("copyWeeklyBtn")?.addEventListener("click", async () => {
+    await navigator.clipboard.writeText($("weeklyReport").textContent).catch(() => {});
+    toast("Weekly report copied");
+  });
+  $("downloadWeeklyBtn")?.addEventListener("click", () => {
+    const blob = new Blob([$("weeklyReport").textContent], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "bugmark-weekly-report.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
   function renderAll() {
     renderDashboard();
     renderBugs();
     renderBoard();
     renderAnalytics();
+  renderWeekly();
   }
 
   // Filters
