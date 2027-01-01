@@ -1,4 +1,4 @@
-# BugMark 🐛
+# BugMark 📍
 
 **Web Bug Reporting Tool with its own Workspace System**
 
@@ -12,13 +12,19 @@ console errors — and send it straight into a team dashboard for triage.
 ## Screenshots
 
 ### Dashboard
-![Dashboard](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fv%3D1%23dashboard&screenshot=true&meta=false&embed=screenshot.url)
+![Dashboard](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23dashboard&screenshot=true&meta=false&embed=screenshot.url)
 
-### Bug detail with smart triage
-![Bugs](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fv%3D1%23bugs&screenshot=true&meta=false&embed=screenshot.url)
+### My Bugs
+![My Bugs](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23bugs&screenshot=true&meta=false&embed=screenshot.url)
+
+### Analytics
+![Analytics](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23analytics&screenshot=true&meta=false&embed=screenshot.url)
+
+### Projects & Workspaces
+![Projects](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23projects&screenshot=true&meta=false&embed=screenshot.url)
 
 ### Kanban board
-![Board](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fv%3D1%23board&screenshot=true&meta=false&embed=screenshot.url)
+![Board](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23board&screenshot=true&meta=false&embed=screenshot.url)
 
 ## How it works
 
@@ -46,17 +52,20 @@ console errors — and send it straight into a team dashboard for triage.
 - 🤖 **Smart triage** — severity suggestion, root-cause hints, auto tags,
   duplicate detection, assignee suggestion (no API key needed)
 - 📋 **Kanban board** — Inbox → Open → In Progress → In Review → Resolved → Closed
-- 📊 **Analytics** — resolution rate, average fix time, workload charts
+- 📊 **Analytics** — square chart boxes, status donut, severity by project, bug trend, key insights, weekly report
+- 🗂️ **Workspaces → Projects → Team** — click a workspace to see its projects, click a project for team members, bugs reported and % finished
+- 🔐 **Login + roles** — Project Lead, Developer, Tester, Admin demo accounts, guest reporter link
+- 📅 **Calendar, Sprint, SLA, Activity, AI Insights, Integrations** pages
 - ⚙️ **FastAPI backend** — JWT auth, bug CRUD, comments, stats;
   MongoDB Atlas or SQLite, Docker, Render blueprint
-- 🌙 Glass UI, dark mode, five-page interface, mobile dock
+- 🌙 Full-screen purple dashboard, dark/light pill toggle, Ctrl+K search
 
 ## Run locally
 
 ```bash
 # Dashboard
 npm start                 # http://localhost:8000
-npm test                  # 8 engine tests
+npm test                  # 9 engine tests
 
 # Backend
 cd backend
