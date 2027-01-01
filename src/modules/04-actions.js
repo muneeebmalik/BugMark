@@ -178,7 +178,7 @@
       if (!res.ok) throw new Error(String(res.status));
       const remote = await res.json();
       const byId = new Map(bugs.map((b) => [b.id, b]));
-      let fresh = [];
+      const fresh = [];
       for (const r of remote) {
         const local = byId.get(r.id);
         if (!local) { const nb = BM.createBug({ ...r, status: r.status || "Inbox" }); byId.set(r.id, nb); fresh.push(nb); }

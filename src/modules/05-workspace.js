@@ -83,7 +83,6 @@
     toast("Workspace deleted: " + name);
     return true;
   }
-  const TEAM = ["Ali Raza","Fatima Noor","Sara Khan","Hassan Tariq","Ahmed Khan","Ayesha Malik","Bilal Ahmed","Zainab Tariq","Usman Ghani","Hira Shahid","Omar Farooq","Maryam Aslam","Hamza Iqbal","Noor Fatima"];
   document.querySelector(".workspace-list")?.addEventListener("click", (event) => { const btn = event.target.closest("[data-ws]"); if (!btn) return;
     const select = $("workspaceSelect");
     if (select) select.value = btn.dataset.ws;
@@ -92,9 +91,7 @@
     selectedWorkspace = wsName;
     $("workspaceTitle").textContent = wsName + " — Projects";
     const wsBugs = bugs.filter((b) => b.project === wsName);
-    const wsDone = wsBugs.length ? Math.round(wsBugs.filter((b) => !BM.isOpen(b)).length / wsBugs.length * 100) : 0;
-    const wsTeam = [...new Set(wsBugs.map((b) => b.assignee).filter(Boolean))];
-    $("workspaceProjects").innerHTML = ((WORKSPACE_PROJECTS[wsName]||[]).map((p,i)=>{
+    $("workspaceProjects").innerHTML = ((WORKSPACE_PROJECTS[wsName]||[]).map((p)=>{
       const own = bugs.filter((b) => b.project === p);
       const items = own.length ? own : wsBugs;
       const done = items.length ? Math.round(items.filter((b) => !BM.isOpen(b)).length / items.length * 100) : 0;

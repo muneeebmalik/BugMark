@@ -203,7 +203,6 @@
         <b style="color:${isOverdue(b) ? "#b3261e" : "#0b6e5d"}">${isOverdue(b) ? "⏰ Breached" : "✓ On track"}</b></div>`).join("");
     const hours = { Critical: 24, High: 72, Medium: 168, Low: 336 };
     $("slaHeatmap").innerHTML = open.slice(0, 12).map((b) => {
-      const ageH = (Date.now() - new Date(b.createdAt).getTime()) / 3600000;
       const left = Math.round(hours[b.severity] - BM.slaAgeHours(b, new Date(), slaOpts));
       const risk = isOverdue(b) ? "hot" : left < hours[b.severity] * 0.25 ? "warm" : "cool";
       return `<div class="heat-cell ${risk}" title="${esc(b.title)}"><b>${esc(b.id)}</b><small>${left < 0 ? Math.abs(left) + "h over" : left + "h left"}</small></div>`;
@@ -372,7 +371,7 @@
     if(!$("funnelList")) return;
     const stages = BM.STATUSES || ["Inbox","Open","In Progress","In Review","Resolved","Closed"];
     const max = Math.max(1, bugs.length);
-    $("funnelList").innerHTML = stages.map((stage,i)=>{
+    $("funnelList").innerHTML = stages.map((stage)=>{
       const count = bugs.filter(b=>b.status===stage).length;
       const width = Math.max(18, count / max * 100);
       return `<div class="funnel-row"><span>${esc(stage)}</span>

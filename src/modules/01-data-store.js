@@ -113,7 +113,7 @@
     catch { toast("Storage full — could not save."); return false; }
   };
   let selectedWorkspace = null;
-  let slaOpts = { businessHours: localStorage.getItem("bugmark-sla-business") === "1" };
+  const slaOpts = { businessHours: localStorage.getItem("bugmark-sla-business") === "1" };
   const isOverdue = (b) => BM.isOverdue(b, new Date(), slaOpts);
   let heatMode = "created";
   let calOffset = 0; // months from current, for calendar navigation

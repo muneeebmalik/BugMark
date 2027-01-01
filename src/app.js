@@ -114,7 +114,7 @@
     catch { toast("Storage full — could not save."); return false; }
   };
   let selectedWorkspace = null;
-  let slaOpts = { businessHours: localStorage.getItem("bugmark-sla-business") === "1" };
+  const slaOpts = { businessHours: localStorage.getItem("bugmark-sla-business") === "1" };
   const isOverdue = (b) => BM.isOverdue(b, new Date(), slaOpts);
   let heatMode = "created";
   let calOffset = 0; // months from current, for calendar navigation
@@ -575,7 +575,6 @@
         <b style="color:${isOverdue(b) ? "#b3261e" : "#0b6e5d"}">${isOverdue(b) ? "⏰ Breached" : "✓ On track"}</b></div>`).join("");
     const hours = { Critical: 24, High: 72, Medium: 168, Low: 336 };
     $("slaHeatmap").innerHTML = open.slice(0, 12).map((b) => {
-      const ageH = (Date.now() - new Date(b.createdAt).getTime()) / 3600000;
       const left = Math.round(hours[b.severity] - BM.slaAgeHours(b, new Date(), slaOpts));
       const risk = isOverdue(b) ? "hot" : left < hours[b.severity] * 0.25 ? "warm" : "cool";
       return `<div class="heat-cell ${risk}" title="${esc(b.title)}"><b>${esc(b.id)}</b><small>${left < 0 ? Math.abs(left) + "h over" : left + "h left"}</small></div>`;
@@ -744,7 +743,7 @@
     if(!$("funnelList")) return;
     const stages = BM.STATUSES || ["Inbox","Open","In Progress","In Review","Resolved","Closed"];
     const max = Math.max(1, bugs.length);
-    $("funnelList").innerHTML = stages.map((stage,i)=>{
+    $("funnelList").innerHTML = stages.map((stage)=>{
       const count = bugs.filter(b=>b.status===stage).length;
       const width = Math.max(18, count / max * 100);
       return `<div class="funnel-row"><span>${esc(stage)}</span>
@@ -937,7 +936,7 @@
       if (!res.ok) throw new Error(String(res.status));
       const remote = await res.json();
       const byId = new Map(bugs.map((b) => [b.id, b]));
-      let fresh = [];
+      const fresh = [];
       for (const r of remote) {
         const local = byId.get(r.id);
         if (!local) { const nb = BM.createBug({ ...r, status: r.status || "Inbox" }); byId.set(r.id, nb); fresh.push(nb); }
@@ -1159,7 +1158,6 @@
     toast("Workspace deleted: " + name);
     return true;
   }
-  const TEAM = ["Ali Raza","Fatima Noor","Sara Khan","Hassan Tariq","Ahmed Khan","Ayesha Malik","Bilal Ahmed","Zainab Tariq","Usman Ghani","Hira Shahid","Omar Farooq","Maryam Aslam","Hamza Iqbal","Noor Fatima"];
   document.querySelector(".workspace-list")?.addEventListener("click", (event) => { const btn = event.target.closest("[data-ws]"); if (!btn) return;
     const select = $("workspaceSelect");
     if (select) select.value = btn.dataset.ws;
@@ -1168,9 +1166,7 @@
     selectedWorkspace = wsName;
     $("workspaceTitle").textContent = wsName + " — Projects";
     const wsBugs = bugs.filter((b) => b.project === wsName);
-    const wsDone = wsBugs.length ? Math.round(wsBugs.filter((b) => !BM.isOpen(b)).length / wsBugs.length * 100) : 0;
-    const wsTeam = [...new Set(wsBugs.map((b) => b.assignee).filter(Boolean))];
-    $("workspaceProjects").innerHTML = ((WORKSPACE_PROJECTS[wsName]||[]).map((p,i)=>{
+    $("workspaceProjects").innerHTML = ((WORKSPACE_PROJECTS[wsName]||[]).map((p)=>{
       const own = bugs.filter((b) => b.project === p);
       const items = own.length ? own : wsBugs;
       const done = items.length ? Math.round(items.filter((b) => !BM.isOpen(b)).length / items.length * 100) : 0;

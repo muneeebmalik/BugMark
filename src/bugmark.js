@@ -170,7 +170,7 @@ function findDuplicates(candidate, bugs, threshold = 25) {
 function filterBugs(bugs, { query = "", status = "", severity = "", project = "",
   assignee = "", sort = "urgency" } = {}, now = new Date()) {
   const q = query.toLowerCase();
-  let result = bugs.filter((bug) =>
+  const result = bugs.filter((bug) =>
     (!q || `${bug.id} ${bug.title} ${bug.description} ${bug.tags.join(" ")}`.toLowerCase().includes(q)) &&
     (!status || bug.status === status) &&
     (!severity || bug.severity === severity) &&
@@ -191,7 +191,7 @@ function stats(bugs, now = new Date()) {
   const byProject = {};
   const byAssignee = {};
   let overdue = 0;
-  let resolvedHours = [];
+  const resolvedHours = [];
   for (const bug of bugs) {
     byStatus[bug.status] = (byStatus[bug.status] || 0) + 1;
     bySeverity[bug.severity] = (bySeverity[bug.severity] || 0) + 1;
