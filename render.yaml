@@ -12,3 +12,9 @@ services:
         value: 3.12.7
       - key: MONGODB_URI
         sync: false
+      - key: BUGMARK_ENV
+        value: production
+      - key: BUGMARK_SECRET
+        generateValue: true
+      - key: BUGMARK_CORS_ORIGINS
+        value: https://muneeebmalik.github.io
