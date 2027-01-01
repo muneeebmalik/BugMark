@@ -615,3 +615,6 @@ main.layout{padding-top:44px}
 .vcol{flex:1;display:grid;justify-items:center;align-content:end;gap:6px;height:100%}
 .vbar{width:34px;border-radius:6px 6px 0 0;display:block}
 .vcol small{font-size:.72rem;color:#666;text-align:center}
+#analytics .grid-3{grid-template-columns:repeat(3,minmax(0,340px));justify-content:start}
+#analytics .panel{aspect-ratio:1;min-height:0;overflow:hidden}
+.vchart{height:190px}
