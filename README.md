@@ -13,14 +13,41 @@ console errors — and send it straight into a team dashboard for triage.
 
 ## Screenshots
 
+Click any screenshot to open the live project.
+
+### Chrome extension — capture and mark the bug
+
+[![BugMark extension popup and annotation editor](docs/extension-showcase.svg)](https://muneeebmalik.github.io/BugMark/extension/popup.html)
+
+*Left: the extension popup — capture the tab, select an area, capture the
+full page, pick an element, or record a 30-second video (or press
+`Ctrl+Shift+B` anywhere). Right: the annotation editor — mark the captured
+screenshot with pen, blur, arrow, box and text, add a title and priority,
+and submit; network logs, console errors and browser/OS info attach
+automatically. (Showcase illustration of the extension UI; click to open
+the real popup page, or see the [annotation editor](https://muneeebmalik.github.io/BugMark/extension/annotate.html).)*
+
 ### Dashboard
-![BugMark dashboard](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D46%23dashboard&screenshot=true&meta=false&embed=screenshot.url)
+
+[![BugMark dashboard](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D49%23dashboard&screenshot=true&meta=false&embed=screenshot.url)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#dashboard)
+
+*Team dashboard: KPI cards, bug heatmap, workspace list with bug counts,
+recent bugs and activity. Click a workspace to see its projects, click a
+project for its team, bugs reported and % finished.*
 
 ### Analytics
-![BugMark analytics](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D46%23analytics&screenshot=true&meta=false&embed=screenshot.url)
+
+[![BugMark analytics](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D49%23analytics&screenshot=true&meta=false&embed=screenshot.url)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#analytics)
+
+*Analytics in square chart boxes: status donut, severity by project,
+weekly bug trend, workload and key insights computed from the bug data.*
 
 ### My Bugs
-![BugMark bugs](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D46%23bugs&screenshot=true&meta=false&embed=screenshot.url)
+
+[![BugMark My Bugs](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D49%23bugs&screenshot=true&meta=false&embed=screenshot.url)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#bugs)
+
+*Bug list with search, filters and tabs; open any bug for its annotated
+screenshot, network/console logs, comments and smart-triage suggestions.*
 
 ## How it works
 
@@ -61,7 +88,7 @@ console errors — and send it straight into a team dashboard for triage.
 ```bash
 # Dashboard
 npm start                 # http://localhost:8000
-npm test                  # 15 tests
+npm test                  # 18 tests
 npm run build             # rebuild src/app.js from src/modules/
 
 # Backend
