@@ -855,6 +855,13 @@
   });
   $("dashReportBtn")?.addEventListener("click", () => showPage("report"));
 
+  document.querySelectorAll("[data-ws]").forEach((btn) => btn.addEventListener("click", () => {
+    const select = $("workspaceSelect");
+    if (select) select.value = btn.dataset.ws;
+    renderAll();
+    showPage("projects");
+    toast(btn.textContent.trim());
+  }));
   $("topSearchBtn")?.addEventListener("click", () => {
     $("searchOverlay").hidden = false; $("globalSearch").focus(); renderSearch("");
   });
