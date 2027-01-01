@@ -641,3 +641,8 @@ main.layout{padding-top:44px}
 .vbar{width:36px}
 .trend-svg{height:190px}
 #analytics .panel{padding:18px;border-radius:18px;box-shadow:0 8px 24px rgba(76,29,149,.08)}
+.analytics-grid{grid-template-columns:1fr 1fr;width:100%}
+.analytics-grid .panel{overflow:visible;aspect-ratio:auto;min-height:360px}
+.donut{width:150px;height:150px}
+.legend-row{font-size:.9rem}
+.vbar{box-shadow:0 0 18px rgba(124,58,237,.45)}
