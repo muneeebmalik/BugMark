@@ -11,20 +11,13 @@ console errors — and send it straight into a team dashboard for triage.
 
 ## Screenshots
 
-### Dashboard
-![Dashboard](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23dashboard&screenshot=true&meta=false&embed=screenshot.url)
+Open the live demo pages (screenshots auto-generate from the live site):
 
-### My Bugs
-![My Bugs](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23bugs&screenshot=true&meta=false&embed=screenshot.url)
-
-### Analytics
-![Analytics](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23analytics&screenshot=true&meta=false&embed=screenshot.url)
-
-### Projects & Workspaces
-![Projects](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23projects&screenshot=true&meta=false&embed=screenshot.url)
-
-### Kanban board
-![Board](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D44%23board&screenshot=true&meta=false&embed=screenshot.url)
+- [Dashboard](https://muneeebmalik.github.io/BugMark/?demo=1#dashboard)
+- [My Bugs](https://muneeebmalik.github.io/BugMark/?demo=1#bugs)
+- [Analytics](https://muneeebmalik.github.io/BugMark/?demo=1#analytics)
+- [Projects & Workspaces](https://muneeebmalik.github.io/BugMark/?demo=1#projects)
+- [Kanban board](https://muneeebmalik.github.io/BugMark/?demo=1#board)
 
 ## How it works
 
