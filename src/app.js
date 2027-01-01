@@ -887,8 +887,16 @@
       const team = TEAM.slice(i*2, i*2+3);
       const done = 35 + i*13;
       return `<article class="project-card"><h3>📁 ${p}</h3><p class="note">Team: ${team.join(", ")}</p><p class="note">Bugs reported: ${4+i*3} · Finished: ${done}%</p><div class="progress"><i style="width:${done}%"></i></div></article>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Create project</button></article>`;
+    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><input id="modalProjectName" type="text" placeholder="Project name"><button type="button" class="btn" id="modalCreateProject">Create project</button></article>`;
     $("workspaceModal").classList.remove("hidden");
+    $("modalCreateProject")?.addEventListener("click",()=>{
+      const n=$("modalProjectName").value.trim(); if(!n) return toast("Please enter a project name");
+      const card=document.createElement("article");card.className="project-card";
+      card.innerHTML=`<h3>📁 ${n}</h3><p class="note">Team: Ali Raza, Fatima Noor</p><p class="note">Bugs reported: 0 · Finished: 0%</p><div class="progress"><i style="width:0%"></i></div>`;
+      $("workspaceProjects").prepend(card);
+      const savedP=JSON.parse(localStorage.getItem("bugmark-projects")||"[]");savedP.push({name:n,workspace:wsName,assignees:["Ali Raza","Fatima Noor"]});localStorage.setItem("bugmark-projects",JSON.stringify(savedP));
+      toast("Project created: "+n);
+    });
     const h=document.querySelector("#projects h2"); if(h) h.textContent="🗂️ Projects — "+btn.textContent.trim();
   }));
   const showInfo=(title,body)=>{$("infoTitle").textContent=title;$("infoBody").textContent=body;$("infoModal").classList.remove("hidden")};
