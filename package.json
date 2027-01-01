@@ -6,7 +6,11 @@
   "scripts": {
     "start": "python3 -m http.server 8000",
     "test": "node --test tests/*.test.js",
-    "build": "node scripts/build.js"
+    "build": "node scripts/build.js",
+    "smoke": "node tests/smoke.js"
   },
-  "version": "1.2.0"
+  "version": "1.2.0",
+  "devDependencies": {
+    "puppeteer-core": "26.3.0"
+  }
 }
