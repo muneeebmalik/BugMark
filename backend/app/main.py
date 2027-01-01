@@ -20,8 +20,9 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from . import db
 from .auth import create_token, hash_password, verify_password, verify_token
 from .engine import (PRIORITIES, SEVERITIES, STATUSES, enrich,
-                     find_duplicates, root_cause_hints, stats,
-                     suggest_severity)
+                     find_duplicates, integrity_errors, root_cause_hints,
+                     slug_id, stats, suggest_severity,
+                     workspace_for_project)
 
 # Payload caps: extension screenshots/videos are data URLs, so cap generously
 # but finitely — an unbounded string is a memory/DoS vector.
@@ -105,7 +106,11 @@ class BugIn(BaseModel):
     description: str = Field(default="", max_length=10_000)
     steps: str = Field(default="", max_length=10_000)
     project: str = Field(default="General", max_length=120)
+    projectId: str = Field(default="", max_length=120)
     workspace: str = Field(default="Default", max_length=120)
+    workspaceId: str = Field(default="", max_length=120)
+    # Guest-form honeypot: humans never fill this hidden field; bots do.
+    website: str = Field(default="", max_length=200)
     reporter: str = Field(default="Muneeb Asif", max_length=120)
     assignee: str = Field(default="Unassigned", max_length=120)
     severity: str = Field(default="Medium", max_length=20)
@@ -189,7 +194,9 @@ class BugPatch(BaseModel):
     status: str | None = Field(default=None, max_length=30)
     tags: list[str] | None = Field(default=None, max_length=20)
     workspace: str | None = Field(default=None, max_length=120)
+    workspaceId: str | None = Field(default=None, max_length=120)
     project: str | None = Field(default=None, max_length=120)
+    projectId: str | None = Field(default=None, max_length=120)
     version: int | None = None  # optimistic-concurrency check
 
 
@@ -198,7 +205,22 @@ class CommentIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
+def _normalize_relations(bug: dict) -> dict:
+    """Fill canonical workspace + slug ids; reject broken relations."""
+    owner = workspace_for_project(bug.get("project") or "General")
+    if (not bug.get("workspace") or bug["workspace"] == "Default") and owner:
+        bug["workspace"] = owner
+    bug["workspace"] = bug.get("workspace") or "Default"
+    bug["project"] = bug.get("project") or "General"
+    bug["workspaceId"] = slug_id(bug["workspace"])
+    bug["projectId"] = slug_id(bug["project"])
+    return bug
+
+
 def _validate(bug: dict) -> None:
+    errors = integrity_errors(bug)
+    if errors:
+        raise HTTPException(422, "; ".join(errors))
     if bug["severity"] not in SEVERITIES:
         raise HTTPException(422, f"severity must be one of {SEVERITIES}")
     if bug["priority"] not in PRIORITIES:
@@ -245,8 +267,14 @@ def create_bug(payload: BugIn, request: Request,
     # Guest/extension creation stays open (triage inbox) but is rate-limited
     # per IP so it cannot be used as an unbounded spam/DoS vector.
     _rate_limit(_create_attempts, _client_ip(request), limit=30, window=900)
+    if payload.website.strip():  # honeypot tripped -> bot; pretend success
+        return {"id": "BUG-GUEST", "trackingId": "BUG-GUEST", "status": "Inbox",
+                "suggestedSeverity": "Medium", "rootCauseHints": [],
+                "possibleDuplicates": []}
     now = datetime.now(timezone.utc).isoformat()
     data = payload.model_dump()
+    data.pop("website", None)
+    data = _normalize_relations(data)
     priority_words = {"critical": "P0", "high": "P1", "medium": "P2", "low": "P3"}
     data["priority"] = priority_words.get(str(data["priority"]).lower(), data["priority"])
     if data["status"] == "Open" and data.get("screenshot"):
@@ -267,7 +295,8 @@ def create_bug(payload: BugIn, request: Request,
             bug = {**bug, "id": _new_bug_id()}
     else:
         raise HTTPException(500, "Could not allocate a bug id")
-    return {**enrich(created), "suggestedSeverity": suggest_severity(created),
+    return {**enrich(created), "trackingId": created["id"],
+            "suggestedSeverity": suggest_severity(created),
             "rootCauseHints": root_cause_hints(created),
             "possibleDuplicates": [{"id": d["bug"]["id"], "title": d["bug"]["title"],
                                     "score": d["score"]} for d in duplicates]}
@@ -324,6 +353,7 @@ def patch_bug(bug_id: str, patch: BugPatch, user: dict = Depends(current_user)) 
     updates = patch.model_dump(exclude_none=True)
     expected = updates.pop("version", None)
     bug.update(updates)
+    bug = _normalize_relations(bug)
     bug["version"] = bug.get("version", 1) + 1
     _validate(bug)
     now = datetime.now(timezone.utc).isoformat()
