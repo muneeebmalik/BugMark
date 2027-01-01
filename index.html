@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=35" />
+    <link rel="stylesheet" href="styles.css?v=36" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
@@ -245,6 +245,8 @@
           <button type="button" class="active">All Projects</button><button type="button">Active</button>
           <button type="button">On Hold</button><button type="button">Completed</button><button type="button">Archived</button>
         </div>
+        <div class="api-box"><h3>Create workspace</h3><div class="api-row"><input id="newWorkspace" type="text" placeholder="Workspace name"><button type="button" id="createWorkspace" class="btn">Create workspace</button><button type="button" id="deleteWorkspace" class="btn ghost">Delete workspace</button></div></div>
+        <div class="api-box"><h3>Create project</h3><div class="api-row"><input id="newProject" type="text" placeholder="Project name"><button type="button" id="createProject" class="btn">Create project</button></div></div>
         <div class="project-grid" id="projectGrid"></div>
       </section>
 
@@ -431,7 +433,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=20"></script>
+    <script src="src/app.js?v=21"></script>
       <div class="search-overlay" id="searchOverlay" hidden>
       <div class="search-box">
         <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />
