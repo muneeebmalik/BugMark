@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=17" />
+    <link rel="stylesheet" href="styles.css?v=18" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
@@ -39,7 +39,7 @@
           <p class="eyebrow"><img class="logo-img" src="icon.svg" alt="BugMark logo" width="40" height="40" /> BugMark</p>
           <button id="themeBtn" type="button" class="theme-toggle" aria-label="Toggle dark mode"><span class="theme-knob">☀️</span></button>
         </div>
-        <p class="tagline">Find it. Track it. Fix it.</p>
+        <p class="tagline">Bug Tracking</p>
         <label class="workspace-switcher">
           <span>Workspace</span>
           <select id="workspaceSelect">
@@ -49,19 +49,35 @@
           </select>
         </label>
         <nav class="side-nav" aria-label="Dashboard">
-          <a href="#dashboard" data-nav="dashboard">🏠 Dashboard</a>
-          <a href="#bugs" data-nav="bugs">📍 Bugs</a>
-          <a href="#report" data-nav="report">➕ Report</a>
-          <a href="#board" data-nav="board">📋 Board</a>
+          <a href="#dashboard" data-nav="dashboard">▦ Dashboard</a>
+          <a href="#bugs" data-nav="bugs">🐞 My Bugs</a>
+          <a href="#projects" data-nav="projects">🗂 Projects</a>
           <a href="#analytics" data-nav="analytics">📊 Analytics</a>
-          <a href="#guest" data-nav="guest">🔗 Guest link</a>
-          <a href="#projects" data-nav="projects">🗂️ Projects</a>
-          <a href="#members" data-nav="members">👥 Members</a>
+          <a href="#calendar" data-nav="calendar">📅 Calendar</a>
+          <a href="#members" data-nav="members">👥 Team</a>
+          <a href="#reports" data-nav="reports">📄 Reports</a>
+          <a href="#integrations" data-nav="integrations">🧩 Integrations</a>
+        </nav>
+        <div class="workspace-list">
+          <p>WORKSPACE</p>
+          <button type="button" data-ws="product"><i class="dot purple"></i>Mobile App <b>24</b></button>
+          <button type="button" data-ws="all"><i class="dot blue"></i>Web Platform <b>18</b></button>
+          <button type="button" data-ws="client"><i class="dot orange"></i>API &amp; Backend <b>9</b></button>
+          <button type="button" data-ws="all"><i class="dot pink"></i>Design System <b>6</b></button>
+        </div>
+        <div class="insights-box">
+          <strong>✦ Need deeper insights?</strong>
+          <p>Unlock advanced analytics &amp; forecasting.</p>
+          <button type="button" id="upgradeBtn">Upgrade to Pro →</button>
+        </div>
+        <nav class="side-nav secondary" aria-label="More">
+          <a href="#board" data-nav="board">📋 Board</a>
           <a href="#sprint" data-nav="sprint">🏃 Sprint</a>
           <a href="#activity" data-nav="activity">🔔 Activity</a>
-          <a href="#sla" data-nav="sla">⏱️ SLA</a>
-          <a href="#integrations" data-nav="integrations">🧩 Integrations</a>
+          <a href="#sla" data-nav="sla">⏱ SLA</a>
           <a href="#insights" data-nav="insights">🤖 AI Insights</a>
+          <a href="#guest" data-nav="guest">🔗 Guest link</a>
+          <a href="#report" data-nav="report">➕ Report</a>
         </nav>
         <div class="side-user" id="sideUser"><span class="avatar">MA</span><span><strong>Muneeb Asif</strong><small>Product Lead</small></span></div>
         <div class="hero-pills" aria-hidden="true">
@@ -85,6 +101,24 @@
           <div class="stat"><span class="stat-icon blue">◉</span><b id="statOpen">0</b><span>Open</span><em class="trend neutral">↗ 1 new today</em></div>
           <div class="stat"><span class="stat-icon red">⚠</span><b id="statCritical">0</b><span>Critical open</span><em class="trend danger">● Needs attention</em></div>
           <div class="stat"><span class="stat-icon amber">◷</span><b id="statOverdue">0</b><span>SLA overdue</span><em class="trend warn">● Action required</em></div>
+        </div>
+        <div class="dash-grid heat-grid">
+          <div class="panel">
+            <div class="panel-head"><div><h3>Bug Activity Heatmap</h3><p class="note">by day and hour</p></div>
+            <span class="pill-toggle"><b>Bugs Created</b><span>Bugs Resolved</span></span></div>
+            <div class="heatmap-grid" id="activityHeatmap"></div>
+            <p class="note">Less <span class="heat-legend"></span> More · Total bugs this week</p>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>Calendar</h3><p class="note">Bug deadlines</p></div><b id="calendarMonth"></b></div>
+            <div class="mini-calendar" id="miniCalendar"></div>
+            <p class="note">🔴 Critical 🟠 High 🟣 Medium 🔵 Low</p>
+          </div>
+        </div>
+        <div class="panel workload-panel">
+          <div class="panel-head"><div><h3>Weekly Workload</h3><p class="note">Bugs per developer</p></div>
+          <span class="note">🟣 Open 🟪 In Progress 🟩 Resolved</span></div>
+          <div id="workloadList"></div>
         </div>
         <div class="dash-grid">
           <div class="panel">
@@ -317,6 +351,20 @@
         <pre class="weekly-report" id="aiSummary"></pre>
       </section>
 
+
+      <section class="card reveal page" id="calendar" data-page="calendar">
+        <h2>📅 Calendar</h2><p class="note page-sub">Bug deadlines and sprint dates.</p>
+        <div class="mini-calendar big" id="bigCalendar"></div>
+        <h3>Upcoming deadlines</h3><div id="deadlineList"></div>
+      </section>
+      <section class="card reveal page" id="reports" data-page="reports">
+        <h2>📄 Reports</h2><p class="note page-sub">Weekly reports, exports and scheduled summaries.</p>
+        <div class="stats-row" id="reportStats"></div>
+        <div class="actions"><button type="button" id="exportCsvBtn">⬇ Export CSV</button>
+        <button type="button" class="ghost" id="exportPdfBtn">⬇ Export PDF</button></div>
+        <h3>Weekly report</h3><pre class="weekly-report" id="reportsWeekly"></pre>
+      </section>
+
       <section class="card reveal page" id="analytics" data-page="analytics">
         <h2>📊 Analytics</h2>
         <p class="note page-sub">Resolution performance and bug distribution.</p>
@@ -352,7 +400,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=13"></script>
+    <script src="src/app.js?v=14"></script>
       <div class="search-overlay" id="searchOverlay" hidden>
       <div class="search-box">
         <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />

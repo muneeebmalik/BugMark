@@ -87,7 +87,7 @@
       </div>`).join("");
   }
 
-  const PAGES = ["dashboard", "bugs", "report", "board", "analytics", "guest", "projects", "members", "sprint", "activity", "sla", "integrations", "insights"];
+  const PAGES = ["dashboard", "bugs", "report", "board", "analytics", "guest", "projects", "members", "sprint", "activity", "sla", "integrations", "insights", "calendar", "reports"];
   function showPage(page, pushHash = true) {
     if (!PAGES.includes(page)) page = "dashboard";
     document.querySelectorAll(".page").forEach((el) =>
@@ -471,6 +471,64 @@
       `Release readiness is ${readiness}% — ${readiness >= 80 ? "safe to ship after a final check." : "fix critical and overdue bugs before releasing."}`;
   }
 
+  function renderHeatmap() {
+    const days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+    let seed = 7;
+    const rand = () => { seed = (seed * 37 + 11) % 97; return seed / 97; };
+    $("activityHeatmap").innerHTML = days.map((day) =>
+      `<span class="heat-day">${day}</span>` + Array.from({length:12},(_,h)=>{
+        const v = Math.round(rand()*4);
+        return `<span class="heat-sq lvl${v}" title="${day} ${h*2}:00"></span>`;
+      }).join("")).join("");
+  }
+  function calendarHtml() {
+    const now = new Date();
+    const year = now.getFullYear(), month = now.getMonth();
+    const first = new Date(year, month, 1);
+    const daysInMonth = new Date(year, month+1, 0).getDate();
+    const startDay = (first.getDay()+6)%7;
+    let cells = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<b>${d}</b>`).join("");
+    for(let i=0;i<startDay;i++) cells += "<span></span>";
+    for(let d=1; d<=daysInMonth; d++){
+      const today = d===now.getDate() ? " today" : "";
+      const dot = d%5===0 ? '<i class="cal-dot red"></i>' : d%3===0 ? '<i class="cal-dot purple"></i>' : "";
+      cells += `<span class="cal-day${today}">${d}${dot}</span>`;
+    }
+    return cells;
+  }
+  function renderCalendar() {
+    const label = new Date().toLocaleDateString([], {month:"long", year:"numeric"});
+    if($("calendarMonth")) $("calendarMonth").textContent = label;
+    if($("miniCalendar")) $("miniCalendar").innerHTML = calendarHtml();
+    if($("bigCalendar")) $("bigCalendar").innerHTML = calendarHtml();
+    if($("deadlineList")) $("deadlineList").innerHTML = bugs.filter(BM.isOpen).slice(0,5).map(b=>
+      `<div class="member-row"><span class="badge ${b.severity}">${b.severity}</span><span><strong>${esc(b.title)}</strong><small>${b.id} · ${b.assignee||"Unassigned"}</small></span></div>`).join("");
+  }
+  function renderWorkload() {
+    const devs = MEMBERS.slice(0,5);
+    $("workloadList").innerHTML = devs.map(m=>{
+      const mine = bugs.filter(b=>b.assignee===m.name);
+      const open = mine.filter(b=>b.status==="Open"||b.status==="Inbox").length;
+      const prog = mine.filter(b=>b.status==="In Progress"||b.status==="In Review").length;
+      const done = mine.filter(b=>!BM.isOpen(b)).length;
+      const total = Math.max(1, mine.length);
+      return `<div class="workload-row">${avatarFor(m.name)}
+        <span class="workload-name"><strong>${m.name}</strong><small>${m.role}</small></span>
+        <span class="workload-bar"><i style="width:${open/total*100}%;background:#6d28d9"></i><i style="width:${prog/total*100}%;background:#c4b5fd"></i><i style="width:${done/total*100}%;background:#6ee7a8"></i></span>
+        <b>${mine.length} bugs</b></div>`;
+    }).join("");
+  }
+  function renderReports() {
+    if(!$("reportStats")) return;
+    $("reportStats").innerHTML = `
+      <div class="stat"><b>${bugs.length}</b><span>Total bugs</span></div>
+      <div class="stat"><b>${bugs.filter(BM.isOpen).length}</b><span>Open</span></div>
+      <div class="stat"><b>${bugs.filter(b=>!BM.isOpen(b)).length}</b><span>Resolved</span></div>
+      <div class="stat"><b>${bugs.filter(b=>BM.isOverdue(b)&&BM.isOpen(b)).length}</b><span>SLA overdue</span></div>`;
+    const weekly = $("weeklyReport");
+    if(weekly && $("reportsWeekly")) $("reportsWeekly").textContent = weekly.textContent;
+  }
+
   function renderAll() {
     renderDashboard();
     renderBugs();
@@ -483,6 +541,10 @@
     renderSla();
     renderIntegrations();
     renderInsights();
+    renderHeatmap();
+    renderCalendar();
+    renderWorkload();
+    renderReports();
     const bugsNav = document.querySelector('[data-nav="bugs"]');
     if (bugsNav) bugsNav.innerHTML = `📍 Bugs <span class="nav-badge">${bugs.filter(BM.isOpen).length}</span>`;
   renderWeekly();
