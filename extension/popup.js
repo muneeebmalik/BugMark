@@ -1,7 +1,14 @@
+const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // popup.js — BugMark
 // The popup only sends commands; capture flows run in background.js
 // because Chrome closes the popup when the user clicks the page.
-function startCapture(mode) {
+async function startCapture(mode) {
+  // Ask for optional network-log permission only when the user captures;
+  // declining still allows screenshot + annotation (least privilege).
+  try {
+    await chrome.permissions.request({
+      permissions: ["webRequest"], origins: ["http://*/*", "https://*/*"] });
+  } catch { /* optional */ }
   chrome.runtime.sendMessage({ type: "CAPTURE", mode }, () => window.close());
 }
 document.getElementById("btn-full").addEventListener("click", () => startCapture("visible"));
@@ -42,9 +49,9 @@ function loadRecentReports() {
     }
     list.innerHTML = bugReports.slice(0, 4).map((r) => `
       <div class="recent-item" data-id="${r.id}" title="Open in dashboard">
-        <span class="recent-item-title">${String(r.title).replace(/</g, "&lt;")}</span>
-        <span class="badge ${r.priority}">${r.priority}</span>
-        <span class="recent-id">${r.id}</span>
+        <span class="recent-item-title">${escHtml(r.title)}</span>
+        <span class="badge ${escHtml(r.priority)}">${escHtml(r.priority)}</span>
+        <span class="recent-id">${escHtml(r.id)}</span>
       </div>`).join("");
     list.querySelectorAll(".recent-item").forEach((item) =>
       item.addEventListener("click", () => {
