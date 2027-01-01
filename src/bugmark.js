@@ -1,6 +1,17 @@
 "use strict";
 /* BugMark engine: bug tracking + project management logic.
-   Pure functions shared by browser UI and Node tests. */
+   Pure functions shared by browser UI and Node tests.
+   @typedef {Object} Bug
+   @property {string} id @property {string} title @property {string} description
+   @property {string} project @property {string} projectId
+   @property {string} workspace @property {string} workspaceId
+   @property {string} severity @property {string} priority @property {string} status
+   @property {string} assignee @property {string} reporter
+   @property {string} createdAt @property {string} updatedAt
+   @property {?string} resolvedAt @property {?string} dueDate
+   @property {boolean} [sample] @property {string[]} tags @property {Object[]} comments
+   @typedef {{businessHours?: boolean, workStart?: number, workEnd?: number}} SlaOptions
+*/
 
 const STATUSES = ["Inbox", "Open", "In Progress", "In Review", "Resolved", "Closed"];
 const SEVERITIES = ["Critical", "High", "Medium", "Low"];
@@ -8,6 +19,42 @@ const PRIORITIES = ["P0", "P1", "P2", "P3"];
 const SLA_HOURS = { Critical: 24, High: 72, Medium: 168, Low: 336 };
 const SEVERITY_WEIGHT = { Critical: 40, High: 30, Medium: 18, Low: 8 };
 const PRIORITY_WEIGHT = { P0: 35, P1: 25, P2: 15, P3: 5 };
+/** Canonical workspace -> projects registry (relational integrity source).
+ *  Custom workspaces/projects are allowed; known projects must belong to
+ *  their canonical workspace. Mirrored in backend/app/engine.py. */
+const WORKSPACE_PROJECTS = {
+  "Mobile App": ["Android App", "iOS App", "Push Service", "Offline Sync", "App Analytics"],
+  "Web Platform": ["Customer Portal", "Admin Dashboard", "Landing Pages", "SEO Tools", "Web Analytics", "Web App", "Website"],
+  "API & Backend": ["Auth Service", "Payments API", "Search Service", "Notifications", "File Storage", "API"],
+  "Design System": ["UI Components", "Icons Library", "Brand Kit", "Design Tokens", "Prototypes"],
+  "E-commerce": ["Storefront", "Cart & Checkout", "Orders", "Inventory", "Seller Center", "Guest reports"],
+  "Default": ["General"],
+};
+/** @param {string} name @returns {string} stable slug id */
+function slugId(name) {
+  return String(name || "general").toLowerCase().replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "general";
+}
+/** Workspace that canonically owns a project, or null for custom projects.
+ *  @param {string} project @returns {?string} */
+function workspaceForProject(project) {
+  for (const [ws, projects] of Object.entries(WORKSPACE_PROJECTS))
+    if (projects.includes(project)) return ws;
+  return null;
+}
+/** Referential-integrity check: known project in wrong workspace = invalid.
+ *  @param {{workspace?:string, project?:string}} bug @returns {string[]} errors */
+function integrityErrors(bug) {
+  const errors = [];
+  const owner = workspaceForProject(bug.project);
+  if (owner && bug.workspace && bug.workspace !== "Default" && bug.workspace !== owner)
+    errors.push(`Project "${bug.project}" belongs to workspace "${owner}", not "${bug.workspace}"`);
+  if (bug.workspaceId && bug.workspaceId !== slugId(bug.workspace || "Default"))
+    errors.push("workspaceId does not match workspace");
+  if (bug.projectId && bug.projectId !== slugId(bug.project || "General"))
+    errors.push("projectId does not match project");
+  return errors;
+}
 
 let counter = 1000;
 function newBugId(now = new Date()) {
@@ -17,14 +64,19 @@ function newBugId(now = new Date()) {
   const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
   return `BUG-${now.getTime().toString(36).toUpperCase()}${counter.toString(36).toUpperCase()}${rand}`;
 }
+/** @param {Partial<Bug>} input @param {Date} [now] @returns {Bug} */
 function createBug(input = {}, now = new Date()) {
+  const project = input.project || "General";
+  const workspace = input.workspace && input.workspace !== "Default"
+    ? input.workspace : (workspaceForProject(project) || input.workspace || "Default");
   return {
     id: input.id || newBugId(now),
     title: (input.title || "Untitled bug").trim(),
     description: input.description || "",
     steps: input.steps || "",
-    project: input.project || "General",
-    workspace: input.workspace || "Default",
+    project, projectId: slugId(project),
+    workspace, workspaceId: slugId(workspace),
+    sample: Boolean(input.sample),
     version: Number(input.version) || 1,
     reporter: input.reporter || "Muneeb Asif",
     assignee: input.assignee || "Unassigned",
@@ -52,15 +104,37 @@ function isOpen(bug) {
 function ageHours(bug, now = new Date()) {
   return Math.max(0, (now - new Date(bug.createdAt)) / 36e5);
 }
-
-function isOverdue(bug, now = new Date()) {
-  return isOpen(bug) && ageHours(bug, now) > SLA_HOURS[bug.severity];
+/** Hours between two dates counting Mon-Fri work hours only (default 9-17).
+ *  @param {Date|string} from @param {Date} [to] @param {SlaOptions} [opts] @returns {number} */
+function businessHoursBetween(from, to = new Date(), opts = {}) {
+  const start = new Date(from); const end = new Date(to);
+  if (!(end > start)) return 0;
+  const workStart = opts.workStart ?? 9, workEnd = opts.workEnd ?? 17;
+  let hours = 0; const cursor = new Date(start);
+  while (cursor < end) {
+    const dayEnd = new Date(cursor); dayEnd.setHours(workEnd, 0, 0, 0);
+    const segEnd = end < dayEnd ? end : dayEnd;
+    if (cursor.getDay() >= 1 && cursor.getDay() <= 5) {
+      const segStart = new Date(cursor);
+      if (segStart.getHours() < workStart) segStart.setHours(workStart, 0, 0, 0);
+      if (segEnd > segStart) hours += (segEnd - segStart) / 36e5;
+    }
+    cursor.setDate(cursor.getDate() + 1); cursor.setHours(0, 0, 0, 0);
+  }
+  return Math.round(hours * 100) / 100;
+}
+/** @param {Bug} bug @param {Date} [now] @param {SlaOptions} [opts] */
+function slaAgeHours(bug, now = new Date(), opts = {}) {
+  return opts.businessHours ? businessHoursBetween(bug.createdAt, now, opts) : ageHours(bug, now);
+}
+function isOverdue(bug, now = new Date(), opts = {}) {
+  return isOpen(bug) && slaAgeHours(bug, now, opts) > SLA_HOURS[bug.severity];
 }
 
 /** Urgency score 0-100: severity + priority + age/SLA pressure. */
-function urgencyScore(bug, now = new Date()) {
+function urgencyScore(bug, now = new Date(), opts = {}) {
   if (!isOpen(bug)) return 0;
-  const slaRatio = Math.min(1.5, ageHours(bug, now) / SLA_HOURS[bug.severity]);
+  const slaRatio = Math.min(1.5, slaAgeHours(bug, now, opts) / SLA_HOURS[bug.severity]);
   const score = SEVERITY_WEIGHT[bug.severity] + PRIORITY_WEIGHT[bug.priority] + slaRatio * 25;
   return Math.min(100, Math.round(score));
 }
@@ -205,7 +279,7 @@ function suggestAssignee(bug, bugs) {
   return ranked.length && ranked[0].score > 0 ? ranked[0].name : null;
 }
 
-const api = { CONFIG, newBugId, STATUSES, SEVERITIES, PRIORITIES, SLA_HOURS, createBug, isOpen, ageHours,
+const api = { CONFIG, WORKSPACE_PROJECTS, slugId, workspaceForProject, integrityErrors, businessHoursBetween, slaAgeHours, newBugId, STATUSES, SEVERITIES, PRIORITIES, SLA_HOURS, createBug, isOpen, ageHours,
   isOverdue, urgencyScore, similarity, findDuplicates, filterBugs, stats, transition, autoTags, suggestSeverity, rootCauseHints, suggestAssignee };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 if (typeof window !== "undefined") window.BugMark = api;
