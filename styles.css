@@ -618,3 +618,11 @@ main.layout{padding-top:44px}
 #analytics .grid-3{grid-template-columns:repeat(3,minmax(0,340px));justify-content:start}
 #analytics .panel{aspect-ratio:1;min-height:0;overflow:hidden}
 .vchart{height:190px}
+.analytics-grid{display:grid;grid-template-columns:1fr 1.6fr;gap:16px;margin:16px 0}
+.panel.square{aspect-ratio:1}
+.donut{width:190px;height:190px;border-radius:50%;margin:14px auto;display:grid;place-items:center}
+.donut span{background:#fff;width:112px;height:112px;border-radius:50%;display:grid;place-content:center;text-align:center}
+.donut strong{font-size:1.7rem}
+.legend-row{display:flex;gap:8px;align-items:center;margin:6px 0}
+.legend-row b{margin-left:auto}
+.trend-svg{width:100%;height:auto}
