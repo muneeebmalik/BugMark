@@ -60,7 +60,7 @@
   const EXTRA_TITLES = ["Cart total not updating","OTP not received on Jazz network","Image gallery swipe lag","Dark mode text invisible","Export CSV missing columns","Notification badge stuck at 3","Map pins wrong location","Video player buffering loop","Coupon code rejected wrongly","Address form validation error","Push notification opens wrong screen","Table sorting broken on Safari","File download corrupted","Chat messages duplicate","Calendar sync missing events","Price rounding mismatch","Login with Google fails","Search filters reset on back","Avatar crop tool stretched","Invoice PDF blank page","Stock count goes negative"];
   const PROJECTS = ["Mobile App","Web Platform","API & Backend","Design System","E-commerce"];
   EXTRA_TITLES.forEach((title,i)=>SAMPLES.push({id:"BUG-"+(110+i),title,description:"Reported by QA during regression testing.",project:PROJECTS[i%5],severity:["Critical","High","Medium","Low"][i%4],status:["Inbox","Open","In Progress","In Review","Resolved","Closed"][i%6],assignee:["Ali Raza","Fatima Noor","Sara Khan","Hassan Tariq"][i%4],reporter:"Fatima Noor",dueDate:new Date(Date.now()+(i-5)*86400000).toISOString().slice(0,10)}));
-  SAMPLES.forEach((b,i)=>{SAMPLES[i]=BM.createBug(b)});
+  SAMPLES.forEach((b,i)=>{SAMPLES[i]=BM.createBug({...b, sample:true})});
 
   // Versioned store (v2): {version, savedAt, bugs}. Migrates the legacy
   // unversioned "bugmark-bugs" array on first load; unknown future versions
@@ -114,6 +114,8 @@
     catch { toast("Storage full — could not save."); return false; }
   };
   let selectedWorkspace = null;
+  let slaOpts = { businessHours: localStorage.getItem("bugmark-sla-business") === "1" };
+  const isOverdue = (b) => BM.isOverdue(b, new Date(), slaOpts);
   let heatMode = "created";
   let calOffset = 0; // months from current, for calendar navigation
   const dueOf = (b) => b.dueDate ? new Date(b.dueDate + "T12:00:00")
@@ -169,7 +171,13 @@
     $("statTotal").textContent = s.total;
     $("statOpen").textContent = s.open;
     $("statCritical").textContent = s.criticalOpen;
-    $("statOverdue").textContent = s.overdue;
+    $("statOverdue").textContent = bugs.filter(isOverdue).length;
+    const weekAgo = Date.now() - 7 * DAY, dayAgo = Date.now() - DAY;
+    const setTrend = (id, text) => { const el = $(id); if (el) el.textContent = text; };
+    setTrend("trendTotal", `${bugs.filter((b) => new Date(b.createdAt).getTime() >= weekAgo).length} new this week`);
+    setTrend("trendOpen", `${bugs.filter((b) => new Date(b.createdAt).getTime() >= dayAgo).length} new today`);
+    setTrend("trendCritical", s.criticalOpen ? "Needs attention" : "All clear");
+    setTrend("trendOverdue", bugs.some(isOverdue) ? "Action required" : "Within SLA");
     const urgent = BM.filterBugs(bugs.filter(BM.isOpen), {}).slice(0, 5);
     $("urgentList").innerHTML = urgent.length ? urgent.map((bug) => `
       <div class="urgent-item" data-open="${esc(bug.id)}">
@@ -491,14 +499,18 @@
     const totalPoints = bugs.reduce((sum, b) => sum + pointsFor(b), 0);
     const donePoints = bugs.filter((b) => !BM.isOpen(b)).reduce((sum, b) => sum + pointsFor(b), 0);
     $("sprintStats").innerHTML = `
-      <div class="stat"><b>Sprint 14</b><span>6 days left</span></div>
+      <div class="stat"><b>${bugs.length}</b><span>Bugs in scope</span></div>
       <div class="stat"><b>${donePoints}/${totalPoints}</b><span>Story points done</span></div>
       <div class="stat"><b>${open.length}</b><span>Bugs remaining</span></div>
       <div class="stat"><b>${totalPoints ? Math.round(donePoints / totalPoints * 100) : 0}%</b><span>Sprint progress</span></div>`;
+    // Real burndown: open bugs at end of each of the last 10 days,
+    // reconstructed from createdAt/resolvedAt events.
     const days = 10;
     $("burndown").innerHTML = Array.from({ length: days }, (_, i) => {
+      const dayEnd = Date.now() - (days - 1 - i) * DAY;
+      const actual = bugs.filter((b) => new Date(b.createdAt).getTime() <= dayEnd
+        && (!b.resolvedAt || new Date(b.resolvedAt).getTime() > dayEnd)).length;
       const ideal = Math.round(bugs.length * (1 - i / (days - 1)));
-      const actual = Math.max(open.length, bugs.length - Math.round((bugs.length - open.length) * i / (days - 1)));
       const h = Math.max(6, actual / Math.max(1, bugs.length) * 120);
       return `<div class="burn-col" title="Day ${i + 1}: ${actual} remaining (ideal ${ideal})">
         <span class="burn-bar" style="height:${h}px"></span><small>${i + 1}</small></div>`;
@@ -506,7 +518,8 @@
     const devs = MEMBERS.filter((m) => m.role === "Developer" || m.role === "Project Lead");
     $("capacityList").innerHTML = devs.map((m) => {
       const load = open.filter((b) => b.assignee === m.name).reduce((sum, b) => sum + pointsFor(b), 0);
-      const pct = Math.min(100, load / 20 * 100);
+      const maxLoad = Math.max(1, ...devs.map((d) => open.filter((b) => b.assignee === d.name).reduce((sum, b) => sum + pointsFor(b), 0)));
+      const pct = Math.min(100, load / maxLoad * 100);
       return `<div class="bar-row"><span class="bar-label">${avatarFor(m.name)} ${esc(m.name)}</span>
         <span class="bar-track"><span class="bar-fill" style="width:${pct}%;background:${pct > 80 ? "#b3261e" : "#7c3aed"}"></span></span>
         <strong class="bar-value">${load} pts</strong></div>`;
@@ -536,22 +549,35 @@
   }
   function renderSla() {
     const open = bugs.filter(BM.isOpen);
-    const overdue = open.filter((b) => BM.isOverdue(b));
+    const overdue = open.filter(isOverdue);
+    const cb = $("slaBusinessHours"); if (cb) cb.checked = Boolean(slaOpts.businessHours);
+    const critByAssignee = {};
+    open.filter((b) => b.severity === "Critical").forEach((b) => { critByAssignee[b.assignee || "Unassigned"] = (critByAssignee[b.assignee || "Unassigned"] || 0) + 1; });
+    const onCall = Object.entries(critByAssignee).sort((a, b) => b[1] - a[1])[0]?.[0] || "Unassigned";
     $("slaStats").innerHTML = `
       <div class="stat"><b>${overdue.length}</b><span>Breached</span></div>
       <div class="stat"><b>${open.length - overdue.length}</b><span>Within SLA</span></div>
       <div class="stat"><b>${open.length ? Math.round((open.length - overdue.length) / open.length * 100) : 100}%</b><span>SLA compliance</span></div>
-      <div class="stat"><b>Ali Raza</b><span>On-call</span></div>`;
+      <div class="stat"><b>${esc(onCall)}</b><span>On-call (most critical)</span></div>`;
+    const responded = bugs.filter((b) => (b.comments || []).length);
+    const respHours = responded.map((b) => (new Date(b.comments[0].at) - new Date(b.createdAt)) / 36e5).filter((h) => h >= 0);
+    const resHours = bugs.filter((b) => b.resolvedAt).map((b) => (new Date(b.resolvedAt) - new Date(b.createdAt)) / 36e5);
+    const avg = (xs) => xs.length ? `${Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10}h` : "—";
+    if ($("slaAvgResponse")) $("slaAvgResponse").textContent = avg(respHours);
+    if ($("slaAvgResolution")) $("slaAvgResolution").textContent = avg(resHours);
+    if ($("slaResponded")) $("slaResponded").textContent = bugs.length ? `${Math.round(responded.length / bugs.length * 100)}%` : "—";
+    if ($("slaOnCall")) $("slaOnCall").textContent = onCall;
+    if ($("slaOnCallNote")) $("slaOnCallNote").textContent = `On-call derived from open critical load: ${onCall}. Escalate → notify → time remaining shown per bug above.`;
     $("slaList").innerHTML = open
       .sort((x, y) => BM.urgencyScore(y) - BM.urgencyScore(x)).slice(0, 6)
       .map((b) => `<div class="member-row"><span class="badge ${esc(b.severity)}">${esc(b.severity)}</span>
         <span><strong>${esc(b.title)}</strong><small>${esc(b.id)} · ${esc(b.assignee || "Unassigned")}</small></span>
-        <b style="color:${BM.isOverdue(b) ? "#b3261e" : "#0b6e5d"}">${BM.isOverdue(b) ? "⏰ Breached" : "✓ On track"}</b></div>`).join("");
+        <b style="color:${isOverdue(b) ? "#b3261e" : "#0b6e5d"}">${isOverdue(b) ? "⏰ Breached" : "✓ On track"}</b></div>`).join("");
     const hours = { Critical: 24, High: 72, Medium: 168, Low: 336 };
     $("slaHeatmap").innerHTML = open.slice(0, 12).map((b) => {
       const ageH = (Date.now() - new Date(b.createdAt).getTime()) / 3600000;
-      const left = Math.round(hours[b.severity] - ageH);
-      const risk = BM.isOverdue(b) ? "hot" : left < hours[b.severity] * 0.25 ? "warm" : "cool";
+      const left = Math.round(hours[b.severity] - BM.slaAgeHours(b, new Date(), slaOpts));
+      const risk = isOverdue(b) ? "hot" : left < hours[b.severity] * 0.25 ? "warm" : "cool";
       return `<div class="heat-cell ${risk}" title="${esc(b.title)}"><b>${esc(b.id)}</b><small>${left < 0 ? Math.abs(left) + "h over" : left + "h left"}</small></div>`;
     }).join("");
   }
@@ -591,7 +617,7 @@
     const triageMatch = bugs.length ? Math.round(triageHits / bugs.length * 100) : 0;
     $("insightStats").innerHTML = `
       <div class="stat"><b>${triageMatch}%</b><span>Severity suggestion match</span><em class="trend">${triageHits}/${bugs.length} bugs</em></div>
-      <div class="stat"><b>${readiness}%</b><span>Release readiness</span></div>
+      <div class="stat"><b>${readiness}%</b><span>Release readiness (100 −18/critical −10/overdue)</span></div>
       <div class="stat"><b>${critical}</b><span>Critical open</span></div>
       <div class="stat"><b>${open.length}</b><span>Open bugs</span></div>
       <div class="stat"><b>${bugs.length}</b><span>Total tracked</span></div>`;
@@ -766,7 +792,7 @@
     (byPage[active] || renderDashboard)();
     updateWorkspaceCounts();
     const bugsNav = document.querySelector('[data-nav="bugs"]');
-    if (bugsNav) bugsNav.innerHTML = `◎ My Bugs <span class="nav-badge">${bugs.filter(BM.isOpen).length}</span>`;
+    if (bugsNav) bugsNav.innerHTML = `◎ ${document.documentElement.lang === "ur" ? "میرے بگز" : "My Bugs"} <span class="nav-badge">${bugs.filter(BM.isOpen).length}</span>`;
   }
 
   // Filters
@@ -797,6 +823,7 @@
       description: $("bugDesc").value.trim(),
       steps: $("bugSteps").value.trim(),
       project: $("bugProject").value.trim() || "General",
+      workspace: BM.workspaceForProject($("bugProject").value.trim()) || "Default",
       assignee: $("bugAssignee").value.trim() || "Unassigned",
       severity: $("bugSeverity").value,
       priority: $("bugPriority").value,
@@ -812,10 +839,40 @@
   });
 
   $("goReportBtn").addEventListener("click", () => showPage("report"));
+  const updateSampleBadge = () => {
+    const el = $("sampleBadge"); if (!el) return;
+    const hidden = lsGet("bugmark-sample-hidden", false);
+    const n = bugs.filter((b) => b.sample).length;
+    el.textContent = hidden ? "Sample data hidden."
+      : n ? `Showing ${n} sample/demo bugs — hide or clear them anytime.` : "";
+    const t = $("sampleToggleBtn"); if (t) t.textContent = hidden ? "Show sample data" : "Hide sample data";
+  };
   $("sampleBtn").addEventListener("click", () => {
-    bugs = SAMPLES.map((b) => ({ ...b }));
-    selectedId = null; save(); renderAll();
+    const real = bugs.filter((b) => !b.sample);
+    bugs = [...SAMPLES.map((b) => ({ ...b })), ...real];
+    lsSet("bugmark-sample-hidden", false); lsSet("bugmark-sample-stash", []);
+    selectedId = null; save(); renderAll(); updateSampleBadge();
     toast("Sample data loaded");
+  });
+  $("sampleToggleBtn")?.addEventListener("click", () => {
+    if (lsGet("bugmark-sample-hidden", false)) {
+      bugs = [...lsGet("bugmark-sample-stash", []).map((b) => BM.createBug(b)), ...bugs];
+      lsSet("bugmark-sample-stash", []); lsSet("bugmark-sample-hidden", false);
+      toast("Sample data shown");
+    } else {
+      lsSet("bugmark-sample-stash", bugs.filter((b) => b.sample));
+      bugs = bugs.filter((b) => !b.sample);
+      lsSet("bugmark-sample-hidden", true);
+      toast("Sample data hidden");
+    }
+    save(); renderAll(); updateSampleBadge();
+  });
+  $("sampleClearBtn")?.addEventListener("click", () => {
+    if (!confirm("Clear all sample/demo bugs permanently? Your own bugs stay.")) return;
+    bugs = bugs.filter((b) => !b.sample);
+    lsSet("bugmark-sample-stash", []); lsSet("bugmark-sample-hidden", false);
+    save(); renderAll(); updateSampleBadge();
+    toast("Sample data cleared");
   });
   $("exportBtn").addEventListener("click", () => {
     const rows = [["ID", "Title", "Project", "Severity", "Priority", "Status", "Assignee", "Urgency", "Created"],
@@ -956,6 +1013,9 @@
     toast("Guest link copied");
   });
   $("guestSubmitBtn").addEventListener("click", async () => {
+    if ($("guestWebsite")?.value.trim()) { // honeypot: bot filled hidden field
+      toast("Report sent — thank you!"); return;
+    }
     const title = $("guestTitle").value.trim();
     if (!title) { toast("Please describe what went wrong"); return; }
     const priority = $("guestPriority").value;
@@ -966,7 +1026,7 @@
       priority: { critical: "P0", high: "P1", medium: "P2", low: "P3" }[priority],
       status: "Inbox",
       reporter: $("guestName").value.trim() || "Guest",
-      project: "Guest reports",
+      project: "Guest reports", workspace: "E-commerce",
     });
     bugs = [bug, ...bugs];
     save(); renderAll();
@@ -974,9 +1034,15 @@
     if (base) fetch(`${base}/api/bugs`, { method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: bug.title, description: bug.description,
-        priority, reporter: bug.reporter }) }).catch(() => {});
+        priority, reporter: bug.reporter, website: $("guestWebsite")?.value || "" }) })
+        .then((r) => r.json()).then((d) => {
+          if (d.trackingId && $("guestTracking"))
+            $("guestTracking").textContent = `Tracking ID: ${d.trackingId} — quote this ID to follow up.`;
+        }).catch(() => {});
     $("guestTitle").value = ""; $("guestDesc").value = "";
-    toast("Report sent — thank you! It is in the triage inbox.");
+    if ($("guestTracking")) $("guestTracking").textContent =
+      `Tracking ID: ${bug.id} — quote this ID to follow up.`;
+    toast(`Report sent — tracking ID ${bug.id}`);
     showPage("board");
   });
   if (new URLSearchParams(location.search).has("guest")) {
@@ -1063,13 +1129,7 @@
   });
   $("dashReportBtn")?.addEventListener("click", () => showPage("report"));
 
-  const WORKSPACE_PROJECTS = {
-    "Mobile App": ["Android App","iOS App","Push Service","Offline Sync","App Analytics"],
-    "Web Platform": ["Customer Portal","Admin Dashboard","Landing Pages","SEO Tools","Web Analytics"],
-    "API & Backend": ["Auth Service","Payments API","Search Service","Notifications","File Storage"],
-    "Design System": ["UI Components","Icons Library","Brand Kit","Design Tokens","Prototypes"],
-    "E-commerce": ["Storefront","Cart & Checkout","Orders","Inventory","Seller Center"],
-  };
+  const WORKSPACE_PROJECTS = BM.WORKSPACE_PROJECTS; // canonical registry (engine)
   function updateWorkspaceCounts() {
     document.querySelectorAll(".workspace-list [data-ws]").forEach((btn) => {
       const name = btn.dataset.wsName || btn.textContent.replace(/[0-9]/g, "").trim();
@@ -1081,7 +1141,14 @@
   }
   function deleteWorkspaceByName(name) {
     if (!name) return toast("First click a workspace to select it, then delete.");
-    if (!confirm(`Delete workspace "${esc(name)}"?`)) return false;
+    const orphans = bugs.filter((b) => b.workspace === name).length
+      + lsGet("bugmark-projects", []).filter((p) => p.workspace === name).length;
+    if (!confirm(`Delete workspace "${name}"?${orphans ? ` ${orphans} bug(s)/project(s) inside will be moved to Default/General.` : ""}`)) return false;
+    bugs = bugs.map((b) => b.workspace === name
+      ? BM.createBug({ ...b, workspace: "Default", project: "General" }) : b);
+    lsSet("bugmark-projects", lsGet("bugmark-projects", []).map((p) =>
+      p.workspace === name ? { ...p, workspace: "Default" } : p));
+    save();
     document.querySelectorAll(".workspace-list [data-ws]").forEach((btn) => {
       if ((btn.dataset.wsName || btn.textContent.replace(/[0-9]/g, "").trim()) === name) btn.remove();
     });
@@ -1118,7 +1185,7 @@
       const card=document.createElement("article");card.className="project-card";
       card.innerHTML=`<h3>📁 ${esc(n)}</h3><p class="note">Team: Ali Raza, Fatima Noor</p><p class="note">Bugs reported: 0 · Finished: 0%</p><div class="progress"><i style="width:0%"></i></div>`;
       $("workspaceProjects").prepend(card);
-      const savedP=JSON.parse(localStorage.getItem("bugmark-projects")||"[]");savedP.push({name:n,workspace:wsName,assignees:["Ali Raza","Fatima Noor"]});localStorage.setItem("bugmark-projects",JSON.stringify(savedP));
+      const savedP=JSON.parse(localStorage.getItem("bugmark-projects")||"[]");savedP.push({name:n,workspace:wsName,workspaceId:BM.slugId(wsName),projectId:BM.slugId(n),assignees:["Ali Raza","Fatima Noor"]});localStorage.setItem("bugmark-projects",JSON.stringify(savedP));
       toast("Project created: "+n);
     });
     const h=document.querySelector("#projects h2"); if(h) h.textContent="🗂️ Projects — "+btn.textContent.trim();
@@ -1158,7 +1225,11 @@
     const assignees=[...document.querySelectorAll("#devChecks input:checked")].map(i=>i.value);
     lsSet("bugmark-deleted-projects", lsGet("bugmark-deleted-projects", []).filter(x=>x!==n));
     const savedP=lsGet("bugmark-projects",[]).filter(p=>p.name!==n);
-    savedP.push({name:n,workspace:$("projectWorkspace").value,assignees});
+    const wsChoice = $("projectWorkspace").value;
+    const owner = BM.workspaceForProject(n);
+    if (owner && owner !== wsChoice) return toast(`"${n}" belongs to workspace "${owner}"`);
+    savedP.push({name:n,workspace:wsChoice,workspaceId:BM.slugId(wsChoice),
+      projectId:BM.slugId(n),assignees});
     lsSet("bugmark-projects",savedP);
     $("newProject").value=""; renderProjects(); updateWorkspaceCounts();
     toast("Project created: "+n);
@@ -1236,15 +1307,39 @@
       toast(`Restored ${bugs.length} bugs from backup`);
     } catch { toast("That file is not a valid BugMark backup"); }
   });
-  const badgeEl = $("sampleBadge");
-  if (badgeEl) badgeEl.textContent = bugs.some((b) => /^BUG-1\d\d$/.test(b.id))
-    ? "Showing sample/demo data — load your own via Report or Restore." : "";
+  updateSampleBadge();
   window.addEventListener("error", (e) => {
     console.error(e.error || e.message);
     toast("Something went wrong in this view — your data is saved.");
   });
   $("calPrevBtn")?.addEventListener("click", () => { calOffset -= 1; renderCalendar(); });
   $("calNextBtn")?.addEventListener("click", () => { calOffset += 1; renderCalendar(); });
+  $("slaBusinessHours")?.addEventListener("change", (e) => {
+    slaOpts.businessHours = e.target.checked;
+    localStorage.setItem("bugmark-sla-business", e.target.checked ? "1" : "0");
+    renderAll();
+    toast(e.target.checked ? "SLA: business hours (Mon–Fri 9–17)" : "SLA: wall-clock hours");
+  });
+  // Urdu/RTL toggle: translates nav + headings, flips direction, persists.
+  const UR = { Dashboard: "ڈیش بورڈ", "My Bugs": "میرے بگز", Projects: "منصوبے",
+    Analytics: "تجزیات", Calendar: "کیلنڈر", Team: "ٹیم", Reports: "رپورٹس",
+    Integrations: "انضمام", Board: "بورڈ", Sprint: "سپرنٹ", Activity: "سرگرمی",
+    "Smart Insights": "اسمارٹ بصیرت", "Guest link": "مہمان لنک", Report: "رپورٹ" };
+  const applyLang = (lang) => {
+    document.documentElement.lang = lang === "ur" ? "ur" : "en";
+    document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
+    document.querySelectorAll("[data-nav]").forEach((a) => {
+      if (!a.dataset.en) a.dataset.en = a.textContent.replace(/[^A-Za-z ]/g, "").trim();
+      const label = lang === "ur" ? (UR[a.dataset.en] || a.dataset.en) : a.dataset.en;
+      const icon = a.querySelector(".nav-icon")?.outerHTML || "";
+      const badge = a.querySelector(".nav-badge")?.outerHTML || "";
+      a.innerHTML = `${icon}${label} ${badge}`;
+    });
+    localStorage.setItem("bugmark-lang", lang);
+  };
+  applyLang(localStorage.getItem("bugmark-lang") || "en");
+  $("langBtn")?.addEventListener("click", () =>
+    applyLang(document.documentElement.lang === "ur" ? "en" : "ur"));
   updateWorkspaceCounts();
   showPage(location.hash.slice(1) || "dashboard", false);
 })();
