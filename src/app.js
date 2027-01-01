@@ -55,7 +55,11 @@
       screenshot: shot("Upload failed", "#14532d"), environment: { ...env, userAgent: "Chrome 131 · Android 14", screen: "412x915" },
       networkLogs: [{ method: "POST", url: "https://api.example.pk/upload/avatar", statusCode: 413 }],
       consoleLogs: [] },
-  ].map((b) => BM.createBug(b));
+  ];
+  const EXTRA_TITLES = ["Cart total not updating","OTP not received on Jazz network","Image gallery swipe lag","Dark mode text invisible","Export CSV missing columns","Notification badge stuck at 3","Map pins wrong location","Video player buffering loop","Coupon code rejected wrongly","Address form validation error","Push notification opens wrong screen","Table sorting broken on Safari","File download corrupted","Chat messages duplicate","Calendar sync missing events","Price rounding mismatch","Login with Google fails","Search filters reset on back","Avatar crop tool stretched","Invoice PDF blank page","Stock count goes negative"];
+  const PROJECTS = ["Mobile App","Web Platform","API & Backend","Design System","E-commerce"];
+  EXTRA_TITLES.forEach((title,i)=>SAMPLES.push({id:"BUG-"+(110+i),title,description:"Reported by QA during regression testing.",project:PROJECTS[i%5],severity:["Critical","High","Medium","Low"][i%4],status:["Inbox","Open","In Progress","In Review","Resolved","Closed"][i%6],assignee:["Ali Raza","Fatima Noor","Sara Khan","Hassan Tariq"][i%4],reporter:"Fatima Noor",dueDate:new Date(Date.now()+(i-5)*86400000).toISOString().slice(0,10)}));
+  SAMPLES.forEach((b,i)=>{SAMPLES[i]=BM.createBug(b)});
 
   let bugs = [];
   try { bugs = JSON.parse(localStorage.getItem("bugmark-bugs") || "null") || SAMPLES; }

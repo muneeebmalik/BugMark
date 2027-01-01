@@ -64,6 +64,7 @@
           <button type="button" data-ws="all"><i class="dot blue"></i>Web Platform <b>4</b></button>
           <button type="button" data-ws="client"><i class="dot orange"></i>API &amp; Backend <b>1</b></button>
           <button type="button" data-ws="all"><i class="dot pink"></i>Design System <b>1</b></button>
+          <button type="button" data-ws="all"><i class="dot" style="background:#22c55e"></i>E-commerce <b>2</b></button>
         </div>
         <nav class="side-nav secondary" aria-label="More">
           <a href="#board" data-nav="board">📋 Board</a>
@@ -241,7 +242,7 @@
           <button type="button">On Hold</button><button type="button">Completed</button><button type="button">Archived</button>
         </div>
         <div class="api-box"><h3>Create workspace</h3><div class="api-row"><input id="newWorkspace" type="text" placeholder="Workspace name"><button type="button" id="createWorkspace" class="btn">Create workspace</button><button type="button" id="deleteWorkspace" class="btn ghost">Delete workspace</button></div></div>
-        <div class="api-box"><h3>Create project</h3><div class="api-row"><select id="projectWorkspace"><option>Mobile App</option><option>Web Platform</option><option>API &amp; Backend</option><option>Design System</option></select><input id="newProject" type="text" placeholder="Project name"><span id="devChecks"><label><input type="checkbox" value="Ali Raza" checked> Ali</label><label><input type="checkbox" value="Fatima Noor"> Fatima</label><label><input type="checkbox" value="Sara Khan"> Sara</label><label><input type="checkbox" value="Hassan Tariq"> Hassan</label></span><select id="projectAssignee" style="display:none"><option>Ali Raza (Developer)</option><option>Fatima Noor (Tester)</option><option>Sara Khan (Developer)</option><option>Hassan Tariq (Developer)</option></select><button type="button" id="createProject" class="btn">Create project</button></div></div>
+        <div class="api-box"><h3>Create project</h3><div class="api-row"><select id="projectWorkspace"><option>Mobile App</option><option>Web Platform</option><option>API &amp; Backend</option><option>Design System</option><option>E-commerce</option></select><input id="newProject" type="text" placeholder="Project name"><span id="devChecks"><label><input type="checkbox" value="Ali Raza" checked> Ali</label><label><input type="checkbox" value="Fatima Noor"> Fatima</label><label><input type="checkbox" value="Sara Khan"> Sara</label><label><input type="checkbox" value="Hassan Tariq"> Hassan</label></span><select id="projectAssignee" style="display:none"><option>Ali Raza (Developer)</option><option>Fatima Noor (Tester)</option><option>Sara Khan (Developer)</option><option>Hassan Tariq (Developer)</option></select><button type="button" id="createProject" class="btn">Create project</button></div></div>
         <div class="api-box"><h3>Roles — who can do what</h3><ul class="note"><li><strong>Project Lead:</strong> create/delete workspaces & projects, assign multiple developers, delete bugs, full access</li><li><strong>Admin:</strong> manage members & workspaces, full access</li><li><strong>Developer:</strong> work on assigned projects, change bug status, comment — cannot delete projects</li><li><strong>Tester:</strong> report bugs, verify fixes, comment — cannot delete</li></ul></div>
         <div class="project-grid" id="projectGrid"></div>
       </section>
@@ -429,7 +430,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=25"></script>
+    <script src="src/app.js?v=26"></script>
       <div class="search-overlay" id="searchOverlay" hidden>
       <div class="search-box">
         <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />
