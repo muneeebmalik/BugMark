@@ -24,6 +24,8 @@ function createBug(input = {}, now = new Date()) {
     description: input.description || "",
     steps: input.steps || "",
     project: input.project || "General",
+    workspace: input.workspace || "Default",
+    version: Number(input.version) || 1,
     reporter: input.reporter || "Muneeb Asif",
     assignee: input.assignee || "Unassigned",
     severity: SEVERITIES.includes(input.severity) ? input.severity : "Medium",
@@ -63,15 +65,20 @@ function urgencyScore(bug, now = new Date()) {
   return Math.min(100, Math.round(score));
 }
 
+const STOP_WORDS = new Set(["the","and","for","with","when","after","before","this","that","from","into","not","are","was","has","have","bug","issue"]);
+const SYNONYMS = { crashes:"crash", crashing:"crash", fails:"fail", failing:"fail", failure:"fail", error:"fail", signin:"login", signup:"register", slow:"performance", lag:"performance", timeout:"performance" };
+function stem(w) { for (const suf of ["ing","edly","ed","es","s"]) if (w.length > 4 && w.endsWith(suf)) return w.slice(0, -suf.length); return w; }
 function tokenize(text = "") {
   return new Set(String(text).toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
-    .filter((w) => w.length > 2));
+    .filter((w) => w.length > 2 && !STOP_WORDS.has(w))
+    .map((w) => SYNONYMS[w] || stem(w)));
 }
+const CONFIG = { slaHours: SLA_HOURS, duplicateThreshold: 25, severityWeight: SEVERITY_WEIGHT, priorityWeight: PRIORITY_WEIGHT };
 
 /** Jaccard similarity between two bug titles/descriptions (0-100). */
 function similarity(a, b) {
-  const ta = tokenize(`${a.title} ${a.description || ""}`);
-  const tb = tokenize(`${b.title} ${b.description || ""}`);
+  const ta = tokenize(`${a.title} ${a.title} ${a.description || ""}`);
+  const tb = tokenize(`${b.title} ${b.title} ${b.description || ""}`);
   if (!ta.size || !tb.size) return 0;
   const intersection = [...ta].filter((w) => tb.has(w)).length;
   const union = new Set([...ta, ...tb]).size;
@@ -198,7 +205,7 @@ function suggestAssignee(bug, bugs) {
   return ranked.length && ranked[0].score > 0 ? ranked[0].name : null;
 }
 
-const api = { newBugId, STATUSES, SEVERITIES, PRIORITIES, SLA_HOURS, createBug, isOpen, ageHours,
+const api = { CONFIG, newBugId, STATUSES, SEVERITIES, PRIORITIES, SLA_HOURS, createBug, isOpen, ageHours,
   isOverdue, urgencyScore, similarity, findDuplicates, filterBugs, stats, transition, autoTags, suggestSeverity, rootCauseHints, suggestAssignee };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 if (typeof window !== "undefined") window.BugMark = api;
