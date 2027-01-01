@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=7" />
+    <link rel="stylesheet" href="styles.css?v=8" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
@@ -37,7 +37,7 @@
       <div class="wrap">
         <div class="hero-top">
           <p class="eyebrow"><img class="logo-img" src="icon.svg" alt="BugMark logo" width="40" height="40" /> BugMark</p>
-          <button id="themeBtn" type="button" class="theme-btn">🌙 Dark</button>
+          <button id="themeBtn" type="button" class="theme-toggle" aria-label="Toggle dark mode"><span class="theme-knob">☀️</span></button>
         </div>
         <h1>Good morning, Muneeb</h1><p class="lede" style="margin-bottom:2px"><strong>Find it. Track it. Fix it.</strong></p>
         <p class="lede">A web bug reporting tool with project management: severity and SLA tracking, urgency scoring, duplicate detection, a kanban board, and analytics — built for software teams.</p>
@@ -69,7 +69,7 @@
         <h3>🔥 Most urgent bugs</h3>
         <div id="urgentList"></div>
         <h3>👥 Open bugs by assignee</h3>
-        <canvas id="assigneeChart" class="chart" height="180"></canvas>
+        <div id="assigneeChart" class="chart-bars"></div>
         <div class="api-box">
           <strong>🧩 Extension connection</strong>
           <p class="note" id="apiStatus">Connect the dashboard to your BugMark API to see extension reports here.</p>
@@ -174,9 +174,9 @@
           <div class="stat"><b id="statProjects">0</b><span>Projects</span></div>
         </div>
         <h3>Bugs by status</h3>
-        <canvas id="statusChart" class="chart" height="190"></canvas>
+        <div id="statusChart" class="chart-bars"></div>
         <h3>Bugs by severity</h3>
-        <canvas id="severityChart" class="chart" height="170"></canvas>
+        <div id="severityChart" class="chart-bars"></div>
         <h3>📅 Weekly report</h3>
         <p class="note">Last 7 days at a glance — copy it into WhatsApp, email or your standup.</p>
         <pre id="weeklyReport" class="weekly-report"></pre>
@@ -185,7 +185,7 @@
           <button id="downloadWeeklyBtn" type="button" class="ghost">Download .txt</button>
         </div>
         <h3>Bugs by project</h3>
-        <canvas id="projectChart" class="chart" height="170"></canvas>
+        <div id="projectChart" class="chart-bars"></div>
       </section>
     </main>
 
@@ -199,6 +199,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=6"></script>
+    <script src="src/app.js?v=7"></script>
   </body>
 </html>

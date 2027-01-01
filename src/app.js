@@ -74,44 +74,20 @@
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  function drawBars(canvas, items) {
-    if (!canvas) return;
-    const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
-    const width = canvas.clientWidth || 760;
-    const height = Number(canvas.getAttribute("height")) || 190;
-    canvas.width = width * dpr; canvas.height = height * dpr;
-    canvas.style.height = `${height}px`;
-    const ctx = canvas.getContext("2d");
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
-    if (!items.length) {
-      ctx.fillStyle = "#8a99b3"; ctx.font = "600 14px Inter, sans-serif";
-      ctx.fillText("No data yet", 18, 34); return;
-    }
-    const dark = document.documentElement.dataset.theme === "dark";
+  function drawBars(el, items) {
+    if (!el) return;
+    if (!items.length) { el.innerHTML = '<p class="empty">No data yet</p>'; return; }
     const max = Math.max(...items.map((i) => i.value), 1);
-    const labelW = Math.min(150, width * 0.3);
-    const barH = Math.min(26, (height - 24) / items.length - 8);
-    items.forEach((item, i) => {
-      const y = 14 + i * (barH + 9);
-      ctx.fillStyle = dark ? "#c9d6ea" : "#33455f";
-      ctx.font = "600 12.5px Inter, sans-serif";
-      ctx.fillText(item.label.slice(0, 22), 12, y + barH / 2 + 4);
-      const maxW = width - labelW - 60;
-      ctx.fillStyle = dark ? "rgba(255,255,255,.12)" : "rgba(36,86,166,.12)";
-      ctx.beginPath(); ctx.roundRect(labelW, y, maxW, barH, barH / 2); ctx.fill();
-      const w = Math.max(6, maxW * (item.value / max));
-      const grad = ctx.createLinearGradient(labelW, 0, labelW + maxW, 0);
-      grad.addColorStop(0, "#b91c1c"); grad.addColorStop(0.6, "#e0a83c"); grad.addColorStop(1, "#0e9f8a");
-      ctx.fillStyle = item.color || grad;
-      ctx.beginPath(); ctx.roundRect(labelW, y, w, barH, barH / 2); ctx.fill();
-      ctx.fillStyle = dark ? "#e8eef7" : "#16233a";
-      ctx.font = "800 12.5px Inter, sans-serif";
-      ctx.fillText(String(item.value), labelW + maxW + 10, y + barH / 2 + 4);
-    });
+    const colors = ["#7c3aed", "#2563eb", "#0e9f8a", "#e0a83c", "#e05252", "#db2777"];
+    el.innerHTML = items.map((item, i) => `
+      <div class="bar-row">
+        <span class="bar-label">${esc(item.label)}</span>
+        <span class="bar-track"><span class="bar-fill" style="width:${Math.max(4, item.value / max * 100)}%;background:${item.color || colors[i % colors.length]}"></span></span>
+        <strong class="bar-value">${item.value}</strong>
+      </div>`).join("");
   }
 
-  const PAGES = ["dashboard", "bugs", "report", "board", "analytics"];
+  const PAGES = ["dashboard", "bugs", "report", "board", "analytics", "guest"];
   function showPage(page, pushHash = true) {
     if (!PAGES.includes(page)) page = "dashboard";
     document.querySelectorAll(".page").forEach((el) =>
@@ -387,7 +363,8 @@
   const themeBtn = $("themeBtn");
   const applyTheme = (theme) => {
     document.documentElement.dataset.theme = theme;
-    themeBtn.textContent = theme === "dark" ? "☀️ Light" : "🌙 Dark";
+    themeBtn.querySelector(".theme-knob").textContent = theme === "dark" ? "🌙" : "☀️";
+    themeBtn.classList.toggle("dark", theme === "dark");
     localStorage.setItem("bugmark-theme", theme);
   };
   applyTheme(localStorage.getItem("bugmark-theme") || "light");

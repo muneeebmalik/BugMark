@@ -307,3 +307,14 @@ canvas{max-height:320px}
 
 .weekly-report{background:#f6f7fb;border:1px solid var(--line);border-radius:16px;padding:16px;white-space:pre-wrap;font:13px/1.65 ui-monospace,monospace}
 [data-theme="dark"] .weekly-report{background:#10102e}
+
+.chart-bars{display:grid;gap:10px;padding:6px 2px}
+.bar-row{display:grid;grid-template-columns:150px 1fr 34px;align-items:center;gap:12px}
+.bar-label{font-size:.88rem;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{height:16px;background:rgba(124,58,237,.12);border-radius:999px;overflow:hidden}
+.bar-fill{display:block;height:100%;border-radius:999px;transition:width .7s cubic-bezier(.22,1,.36,1)}
+.bar-value{text-align:right}
+.theme-toggle{width:58px;height:32px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);padding:3px;cursor:pointer;display:flex;justify-content:flex-start;transition:all .3s ease}
+.theme-toggle.dark{justify-content:flex-end;background:#7c3aed}
+.theme-knob{width:24px;height:24px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+@media(max-width:560px){.bar-row{grid-template-columns:96px 1fr 28px}}
