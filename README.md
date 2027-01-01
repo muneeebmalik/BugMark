@@ -1,4 +1,6 @@
-# BugMark 📍
+# BugMark
+
+<img src="icon.svg" alt="BugMark logo" width="72" height="72" />
 
 **Web Bug Reporting Tool with its own Workspace System**
 
