@@ -574,3 +574,5 @@ main.layout{padding-top:44px}
 .side-user{border-top:0}
 .nav-icon{font-size:1.45rem;line-height:1;width:30px;text-align:center;display:inline-block}
 .side-nav a{gap:13px}
+.nav-icon{font-size:1.9rem;width:38px}
+.side-nav a{font-size:1.08rem;padding:12px 14px}
