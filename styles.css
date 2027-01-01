@@ -522,3 +522,16 @@ main.layout{padding-top:44px}
 .logo-img{width:42px;height:42px}
 .tagline{margin:3px 0 18px 52px;font-size:.82rem;color:#ddd6fe;font-weight:600}
 .theme-toggle{margin-top:6px}
+
+/* Sidebar fit + header lockup */
+.hero .wrap{padding:20px 18px;overflow:hidden}
+.side-nav a{padding:6px 12px;font-size:.93rem}
+.workspace-list{margin-top:14px}
+.workspace-list button{padding:6px 10px}
+.insights-box{margin-top:14px;padding:13px}
+.insights-box button{padding:9px}
+.side-nav.secondary{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.side-nav.secondary a{font-size:.8rem;padding:5px 8px}
+.side-user{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;padding:11px}
+.theme-toggle{align-self:flex-start;margin:12px 0 0}
+.topbar{margin-top:16px}
