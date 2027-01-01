@@ -535,7 +535,7 @@
     const max = Math.max(1, bugs.length);
     $("funnelList").innerHTML = stages.map((stage,i)=>{
       const count = bugs.filter(b=>b.status===stage).length;
-      const width = 100 - i*11;
+      const width = Math.max(18, count / max * 100);
       return `<div class="funnel-row"><span>${stage}</span>
         <span class="funnel-bar" style="width:${Math.max(28,width)}%">${count}</span></div>`;
     }).join("");

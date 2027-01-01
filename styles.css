@@ -511,3 +511,5 @@ main.layout{padding-top:34px}
 .eyebrow{font-size:1.35rem;font-weight:900;color:#fff;display:flex;align-items:center;gap:10px}
 .tagline{margin:0 0 14px 50px;font-size:.85rem;color:#c4b5fd}
 .side-nav a{display:flex;align-items:center;gap:11px;border-radius:12px}
+main.layout{padding-top:26px}
+.topbar{margin-top:6px}
