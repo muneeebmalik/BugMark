@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=53" />
+    <link rel="stylesheet" href="styles.css?v=54" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
@@ -89,7 +89,7 @@
         <button type="button" class="icon-btn" id="helpBtn" aria-label="Help">?</button>
         <button id="themeBtn" type="button" class="theme-toggle top-theme" aria-label="Toggle dark mode"><span class="theme-knob">☀️</span></button>
         <button type="button" id="topNewBugBtn">+ New Bug</button>
-        <button type="button" class="ghost">📅 Last 7 days ▾</button>
+        <button type="button" class="ghost" id="last7Btn">📅 Last 7 days ▾</button>
       </div>
       <section class="card reveal page" id="dashboard" data-page="dashboard">
         <div class="dash-head">
@@ -109,9 +109,9 @@
         <div class="dash-grid heat-grid">
           <div class="panel">
             <div class="panel-head"><div><h3>Bug Activity Heatmap</h3><p class="note">by day and hour</p></div>
-            <span class="pill-toggle"><b>Bugs Created</b><span>Bugs Resolved</span></span></div>
+            <span class="pill-toggle"><b data-heat-mode="created" class="active">Bugs Created</b><span data-heat-mode="resolved">Bugs Resolved</span></span></div>
             <div class="heatmap-grid" id="activityHeatmap"></div>
-            <p class="note">Less <span class="heat-legend"></span> More · Total bugs this week</p>
+            <p class="note">Less <span class="heat-legend"></span> More · <span id="heatTotal"></span></p>
           </div>
           <div class="panel">
             <div class="panel-head"><div><h3>Calendar</h3><p class="note">Bug deadlines</p></div><b id="calendarMonth"></b></div>
@@ -374,7 +374,7 @@
       <section class="card reveal page" id="calendar" data-page="calendar">
         <h2>📅 Calendar</h2><p class="note" id="bigCalendarMonth"></p><p class="note page-sub">Bug deadlines and sprint dates.</p>
         <div class="mini-calendar big" id="bigCalendar"></div>
-        <h3>Upcoming deadlines</h3><p class="note">5 deadlines this week</p><div id="deadlineList"></div>
+        <h3>Upcoming deadlines</h3><p class="note" id="deadlineCount"></p><div id="deadlineList"></div>
       </section>
       <section class="card reveal page" id="reports" data-page="reports">
         <h2>📄 Reports</h2><p class="note page-sub">Weekly reports, exports and scheduled summaries.</p>
@@ -430,7 +430,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=42"></script>
+    <script src="src/app.js?v=43"></script>
       <div class="search-overlay" id="searchOverlay" hidden>
       <div class="search-box">
         <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />
