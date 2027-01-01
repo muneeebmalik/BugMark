@@ -37,7 +37,7 @@ def test_bug_lifecycle():
     created = client.post("/api/bugs", json={
         "title": "Login page crashes on submit", "severity": "Critical",
         "priority": "P0", "project": "Web App", "assignee": "Ali",
-    })
+    }, headers=auth())  # authenticated create => owner can delete
     assert created.status_code == 201
     bug = created.json()
     assert bug["id"].startswith("BUG-")
@@ -134,3 +134,42 @@ def test_bug_ids_are_unique():
     ids = {client.post("/api/bugs", json={"title": f"Unique {i}"}).json()["id"]
            for i in range(5)}
     assert len(ids) == 5
+
+
+def test_authz_and_validation_hardening():
+    guest = client.post("/api/bugs", json={"title": "Guest owned bug"}).json()
+    # member cannot delete someone else's (guest) bug
+    assert client.delete(f"/api/bugs/{guest['id']}", headers=auth()).status_code == 403
+    # javascript: pageUrl rejected, token in URL redacted
+    assert client.post("/api/bugs", json={
+        "title": "x", "pageUrl": "javascript:alert(1)"}).status_code == 422
+    made = client.post("/api/bugs", json={
+        "title": "Redaction check",
+        "pageUrl": "https://shop.pk/cb?token=supersecretvalue",
+        "networkLogs": [{"method": "GET", "url": "https://api.pk/x?api_key=abc123",
+                         "statusCode": 200, "authorization": "Bearer nope"}]},
+        headers=auth()).json()
+    assert "supersecretvalue" not in made["pageUrl"]
+    assert "abc123" not in made["networkLogs"][0]["url"]
+    assert "authorization" not in made["networkLogs"][0]
+    # comment author comes from JWT, not client
+    commented = client.post(f"/api/bugs/{made['id']}/comments",
+                            json={"author": "Fake Admin", "text": "hi"},
+                            headers=auth()).json()
+    assert commented["comments"][-1]["author"] != "Fake Admin"
+    # optimistic concurrency: stale version conflicts
+    assert client.patch(f"/api/bugs/{made['id']}",
+                        json={"status": "Open", "version": 999},
+                        headers=auth()).status_code == 409
+    # pagination + summary payload (no screenshot in list)
+    listed = client.get("/api/bugs", params={"limit": 2, "offset": 0},
+                        headers=auth()).json()
+    assert len(listed) <= 2
+    assert all("screenshot" not in b for b in listed)
+    # security headers + health does not leak db type
+    health = client.get("/health")
+    assert "database" not in health.json()
+    assert health.headers.get("x-content-type-options") == "nosniff"
+    # email normalization: case-variant duplicate rejected
+    assert client.post("/api/auth/register", json={
+        "email": "TESTER@example.pk", "password": "secret123"}).status_code == 409
