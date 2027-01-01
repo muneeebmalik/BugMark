@@ -93,7 +93,7 @@ npm run build             # rebuild src/app.js from src/modules/
 
 # Backend
 cd backend
-pip install -r requirements.txt
+pip install -r requirements.txt   # pinned; requirements-dev.txt adds tests/lint
 uvicorn app.main:app --reload --port 8000    # docs at /docs
 
 # Extension
@@ -112,6 +112,8 @@ src/app.js          Dashboard UI
 backend/app/        FastAPI API, JWT auth, MongoDB/SQLite storage
 tests/              Engine unit tests
 docs/               Architecture notes
+.env.example        Backend environment variables (placeholders)
+LICENSE             MIT license
 ```
 
 ## About this project
@@ -129,4 +131,8 @@ extended with console capture, offline queueing and smart triage.
 - [ ] Full-page scrolling capture
 - [ ] Deploy backend and connect the live dashboard
 
-See [CHANGELOG.md](CHANGELOG.md) for release history. Demo login accounts are for exploring the static demo only; real auth is the backend JWT API.
+Demo login accounts are for exploring the static demo only; real auth is the backend JWT API.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
