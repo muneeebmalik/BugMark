@@ -10,10 +10,16 @@ const SEVERITY_WEIGHT = { Critical: 40, High: 30, Medium: 18, Low: 8 };
 const PRIORITY_WEIGHT = { P0: 35, P1: 25, P2: 15, P3: 5 };
 
 let counter = 1000;
-function createBug(input = {}, now = new Date()) {
+function newBugId(now = new Date()) {
+  // Time + counter + randomness: unique across reloads/users, unlike a plain
+  // in-memory counter that reissues BUG-1001 after every refresh.
   counter += 1;
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `BUG-${now.getTime().toString(36).toUpperCase()}${counter.toString(36).toUpperCase()}${rand}`;
+}
+function createBug(input = {}, now = new Date()) {
   return {
-    id: input.id || `BUG-${counter}`,
+    id: input.id || newBugId(now),
     title: (input.title || "Untitled bug").trim(),
     description: input.description || "",
     steps: input.steps || "",
@@ -23,16 +29,16 @@ function createBug(input = {}, now = new Date()) {
     severity: SEVERITIES.includes(input.severity) ? input.severity : "Medium",
     priority: PRIORITIES.includes(input.priority) ? input.priority : "P2",
     status: STATUSES.includes(input.status) ? input.status : "Open",
-    tags: input.tags || [],
-    comments: input.comments || [],
+    tags: Array.isArray(input.tags) ? input.tags.map(String).slice(0, 20) : [],
+    comments: Array.isArray(input.comments) ? input.comments : [],
     createdAt: input.createdAt || now.toISOString(),
     updatedAt: input.updatedAt || now.toISOString(),
     resolvedAt: input.resolvedAt || null,
     dueDate: input.dueDate || null,
     pageUrl: input.pageUrl || "",
     screenshot: input.screenshot || null,
-    networkLogs: input.networkLogs || [],
-    consoleLogs: input.consoleLogs || [],
+    networkLogs: Array.isArray(input.networkLogs) ? input.networkLogs.slice(0, 100) : [],
+    consoleLogs: Array.isArray(input.consoleLogs) ? input.consoleLogs.slice(0, 100) : [],
     environment: input.environment || null,
   };
 }
@@ -192,7 +198,7 @@ function suggestAssignee(bug, bugs) {
   return ranked.length && ranked[0].score > 0 ? ranked[0].name : null;
 }
 
-const api = { STATUSES, SEVERITIES, PRIORITIES, SLA_HOURS, createBug, isOpen, ageHours,
+const api = { newBugId, STATUSES, SEVERITIES, PRIORITIES, SLA_HOURS, createBug, isOpen, ageHours,
   isOverdue, urgencyScore, similarity, findDuplicates, filterBugs, stats, transition, autoTags, suggestSeverity, rootCauseHints, suggestAssignee };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 if (typeof window !== "undefined") window.BugMark = api;
