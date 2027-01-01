@@ -8,16 +8,18 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=55" />
+    <link rel="stylesheet" href="styles.css?v=56" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' http: https:;" />
   </head>
   <body>
+  <a class="skip-link" href="#dashboard">Skip to dashboard</a>
   <div id="loginOverlay" class="login-overlay">
     <div class="login-card">
       <img src="icon.svg" alt="BugMark" width="72" height="72" style="border-radius:18px" />
       <h2>Welcome to BugMark</h2>
-      <p>Sign in to your workspace. Each role sees only what it should.</p>
+      <p>Demo workspace — explore freely. Real accounts use the backend API login.</p>
       <label>Email <input id="loginEmail" type="email" value="lead@bugmark.app" /></label>
       <label>Password <input id="loginPassword" type="password" value="demo123" /></label>
       <button id="loginBtn" type="button">Sign in</button>
@@ -71,7 +73,7 @@
           <a href="#sprint" data-nav="sprint">🏃 Sprint</a>
           <a href="#activity" data-nav="activity">🔔 Activity</a>
           <a href="#sla" data-nav="sla">⏱ SLA</a>
-          <a href="#insights" data-nav="insights">🤖 AI Insights</a>
+          <a href="#insights" data-nav="insights">✨ Smart Insights</a>
           <a href="#guest" data-nav="guest">🔗 Guest link</a>
           <a href="#report" data-nav="report">➕ Report</a>
         </nav>
@@ -139,13 +141,16 @@
           <strong>🧩 Extension connection</strong>
           <p class="note" id="apiStatus">Connect the dashboard to your BugMark API to see extension reports here.</p>
           <div class="rank-controls">
-            <input id="apiUrl" type="url" placeholder="Backend API URL" />
+            <input id="apiUrl" type="url" placeholder="https://your-api.example.com" aria-label="Backend API URL" />
             <button id="connectApiBtn" type="button">Connect &amp; sync</button>
           </div>
         </div>
         <div class="actions">
           <button id="goReportBtn" type="button">➕ Report a bug</button>
           <button id="sampleBtn" type="button" class="ghost">Load sample data</button>
+          <button id="backupBtn" type="button" class="ghost">⬇ Backup JSON</button>
+          <label class="ghost file-label">⬆ Restore JSON<input id="restoreInput" type="file" accept="application/json" hidden /></label>
+          <span class="note" id="sampleBadge"></span>
         </div>
       </section>
 
@@ -372,7 +377,7 @@
 
 
       <section class="card reveal page" id="calendar" data-page="calendar">
-        <h2>📅 Calendar</h2><p class="note" id="bigCalendarMonth"></p><p class="note page-sub">Bug deadlines and sprint dates.</p>
+        <h2>📅 Calendar</h2><p class="note"><button type="button" class="ghost" id="calPrevBtn" aria-label="Previous month">← Prev</button> <b id="bigCalendarMonth"></b> <button type="button" class="ghost" id="calNextBtn" aria-label="Next month">Next →</button></p><p class="note page-sub">Bug deadlines and sprint dates.</p>
         <div class="mini-calendar big" id="bigCalendar"></div>
         <h3>Upcoming deadlines</h3><p class="note" id="deadlineCount"></p><div id="deadlineList"></div>
       </section>
@@ -429,15 +434,15 @@
     </nav>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=46"></script>
+    <script src="src/bugmark.js?v=47"></script>
+    <script src="src/app.js?v=47"></script>
       <div class="search-overlay" id="searchOverlay" hidden>
       <div class="search-box">
         <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />
         <div id="searchResults"></div>
       </div>
     </div>
-  <div id="workspaceModal" class="modal hidden"><div class="modal-card workspace-card"><h3 id="workspaceTitle"></h3><div id="workspaceProjects" class="workspace-projects"></div><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Close</button></div></div>
-  <div id="infoModal" class="modal hidden"><div class="modal-card"><h3 id="infoTitle"></h3><p id="infoBody"></p><button type="button" id="infoClose" class="btn" onclick="document.getElementById('infoModal').classList.add('hidden')">Close</button></div></div>
+  <div id="workspaceModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="workspaceTitle"><div class="modal-card workspace-card"><h3 id="workspaceTitle"></h3><div id="workspaceProjects" class="workspace-projects"></div><button type="button" class="btn" data-close-modal="workspaceModal">Close</button></div></div>
+  <div id="infoModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle"><div class="modal-card"><h3 id="infoTitle"></h3><p id="infoBody"></p><button type="button" id="infoClose" class="btn" data-close-modal="infoModal">Close</button></div></div>
 </body>
 </html>
