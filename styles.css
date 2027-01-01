@@ -318,3 +318,8 @@ canvas{max-height:320px}
 .theme-toggle.dark{justify-content:flex-end;background:#7c3aed}
 .theme-knob{width:24px;height:24px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 @media(max-width:560px){.bar-row{grid-template-columns:96px 1fr 28px}}
+
+/* Full-window layout */
+main.layout{margin-left:264px;width:calc(100vw - 264px);max-width:none;padding:34px 44px;grid-template-columns:minmax(0,1fr)}
+.footer{margin-left:264px;width:calc(100vw - 264px);max-width:none}
+@media(max-width:900px){main.layout,.footer{margin-left:0;width:auto;padding:22px 16px}}
