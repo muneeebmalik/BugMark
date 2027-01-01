@@ -9,9 +9,16 @@ console errors — and send it straight into a team dashboard for triage.
 
 [![CI](https://github.com/muneeebmalik/BugMark/actions/workflows/ci.yml/badge.svg)](https://github.com/muneeebmalik/BugMark/actions/workflows/ci.yml)
 
-## Screenshot
+## Screenshots
 
-![BugMark dashboard](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F&screenshot=true&meta=false&embed=screenshot.url)
+### Dashboard
+![BugMark dashboard](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D46%23dashboard&screenshot=true&meta=false&embed=screenshot.url)
+
+### Analytics
+![BugMark analytics](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D46%23analytics&screenshot=true&meta=false&embed=screenshot.url)
+
+### My Bugs
+![BugMark bugs](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D46%23bugs&screenshot=true&meta=false&embed=screenshot.url)
 
 ## How it works
 
