@@ -408,6 +408,13 @@
       .map((b) => `<div class="member-row"><span class="badge ${b.severity}">${b.severity}</span>
         <span><strong>${esc(b.title)}</strong><small>${b.id} · ${b.assignee || "Unassigned"}</small></span>
         <b style="color:${BM.isOverdue(b) ? "#b3261e" : "#0b6e5d"}">${BM.isOverdue(b) ? "⏰ Breached" : "✓ On track"}</b></div>`).join("");
+    const hours = { Critical: 24, High: 72, Medium: 168, Low: 336 };
+    $("slaHeatmap").innerHTML = open.slice(0, 12).map((b) => {
+      const ageH = (Date.now() - new Date(b.createdAt).getTime()) / 3600000;
+      const left = Math.round(hours[b.severity] - ageH);
+      const risk = BM.isOverdue(b) ? "hot" : left < hours[b.severity] * 0.25 ? "warm" : "cool";
+      return `<div class="heat-cell ${risk}" title="${esc(b.title)}"><b>${b.id}</b><small>${left < 0 ? Math.abs(left) + "h over" : left + "h left"}</small></div>`;
+    }).join("");
   }
   function renderIntegrations() {
     const tools = [
@@ -420,7 +427,8 @@
     ];
     $("integrationGrid").innerHTML = tools.map(([name, desc, on]) => `
       <article class="project-card"><h3>${name}</h3><p>${desc}</p>
-      <button type="button" class="${on ? "" : "ghost"}" data-integration="${name}">${on ? "✓ Connected" : "Connect"}</button></article>`).join("");
+      <button type="button" class="${on ? "" : "ghost"}" data-integration="${name}">${on ? "✓ Connected" : "Connect"}</button>
+      <small class="demo-note">Demo button — connect your account to enable</small></article>`).join("");
     $("integrationGrid").querySelectorAll("[data-integration]").forEach((btn) =>
       btn.addEventListener("click", () => {
         const connected = btn.textContent.includes("Connected");
@@ -729,6 +737,31 @@
       }));
   }
   $("globalSearch")?.addEventListener("input", (e) => renderSearch(e.target.value));
+
+  const MESSAGES = [
+    ["Ali Raza", "Login crash fix is in review, please test @Fatima"],
+    ["Fatima Noor", "Verified on staging ✓ moving to Resolved"],
+    ["Muneeb Asif", "Checkout bug is top priority today team"],
+  ];
+  function renderMessages() {
+    $("messageThread").innerHTML = MESSAGES.map(([who, text]) =>
+      `<div class="message">${avatarFor(who)}<span><strong>${who}</strong><p>${esc(text)}</p></span></div>`).join("");
+  }
+  renderMessages();
+  $("sendMessageBtn")?.addEventListener("click", () => {
+    const text = $("messageInput").value.trim();
+    if (!text) return;
+    MESSAGES.push([window.BugMarkUser?.name || "Muneeb Asif", text]);
+    $("messageInput").value = "";
+    renderMessages();
+    toast("Message sent to team");
+  });
+  $("dashSearchBtn")?.addEventListener("click", () => {
+    $("searchOverlay").hidden = false;
+    $("globalSearch").focus();
+    renderSearch("");
+  });
+  $("dashReportBtn")?.addEventListener("click", () => showPage("report"));
 
   showPage(location.hash.slice(1) || "dashboard", false);
 })();
