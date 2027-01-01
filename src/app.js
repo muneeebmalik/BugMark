@@ -264,6 +264,7 @@
     const donut = $("donutChart"); if (donut) { donut.style.background = `conic-gradient(#7c3aed 0 40%, #a78bfa 40% 62%, #22c55e 62% 82%, #e9d5ff 82% 94%, #f87171 94% 100%)`; donut.innerHTML = `<span><strong>${totalB}</strong><small>Total Bugs</small></span>`; }
     const legend = $("statusLegend"); if (legend) legend.innerHTML = Object.entries(s.byStatus).map(([k,v])=>`<p class="legend-row"><i></i>${k}<b>${v}</b><span>${Math.round(v/totalB*100)}%</span></p>`).join("");
     const sevColors = { Critical: "#b3261e", High: "#e65100", Medium: "#e0a83c", Low: "#0e9f8a" };
+    drawVertical($("severityChart2"), Object.entries(s.byProject).map(([label,value])=>({label,value})));
     drawVertical($("severityChart"), Object.entries(s.bySeverity)
       .map(([label, value]) => ({ label, value, color: sevColors[label] })));
     drawVertical($("projectChart"), Object.entries(s.byProject).map(([label, value]) => ({ label, value })));
