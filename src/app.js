@@ -362,7 +362,7 @@
         <span><strong>${member.name}</strong><small>${member.email}</small></span>
         <span class="role-badge">${member.role}</span>
         <b>${assigned.length} open</b></div>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Create project</button></article>`;
+    }).join("");
   }
 
   function pointsFor(bug) {
@@ -384,7 +384,7 @@
       const h = Math.max(6, actual / Math.max(1, bugs.length) * 120);
       return `<div class="burn-col" title="Day ${i + 1}: ${actual} remaining (ideal ${ideal})">
         <span class="burn-bar" style="height:${h}px"></span><small>${i + 1}</small></div>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Create project</button></article>`;
+    }).join("");
     const devs = MEMBERS.filter((m) => m.role === "Developer" || m.role === "Project Lead");
     $("capacityList").innerHTML = devs.map((m) => {
       const load = open.filter((b) => b.assignee === m.name).reduce((sum, b) => sum + pointsFor(b), 0);
@@ -392,7 +392,7 @@
       return `<div class="bar-row"><span class="bar-label">${avatarFor(m.name)} ${m.name}</span>
         <span class="bar-track"><span class="bar-fill" style="width:${pct}%;background:${pct > 80 ? "#b3261e" : "#7c3aed"}"></span></span>
         <strong class="bar-value">${load} pts</strong></div>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Create project</button></article>`;
+    }).join("");
     $("sprintBacklog").innerHTML = open
       .sort((x, y) => BM.urgencyScore(y) - BM.urgencyScore(x)).slice(0, 6)
       .map((b) => `<div class="member-row"><span class="drag-handle">⠿</span><span class="badge ${b.severity}">${b.severity}</span>
@@ -428,7 +428,7 @@
       const left = Math.round(hours[b.severity] - ageH);
       const risk = BM.isOverdue(b) ? "hot" : left < hours[b.severity] * 0.25 ? "warm" : "cool";
       return `<div class="heat-cell ${risk}" title="${esc(b.title)}"><b>${b.id}</b><small>${left < 0 ? Math.abs(left) + "h over" : left + "h left"}</small></div>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Create project</button></article>`;
+    }).join("");
   }
   function renderIntegrations() {
     const tools = [
@@ -530,7 +530,7 @@
         <span class="workload-name"><strong>${m.name}</strong><small>${m.role}</small></span>
         <span class="workload-bar"><i style="width:${open/total*100}%;background:#6d28d9"></i><i style="width:${prog/total*100}%;background:#c4b5fd"></i><i style="width:${done/total*100}%;background:#6ee7a8"></i></span>
         <b>${mine.length} bugs</b></div>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Create project</button></article>`;
+    }).join("");
   }
   function renderReports() {
     if(!$("reportStats")) return;
@@ -552,7 +552,7 @@
       const width = Math.max(18, count / max * 100);
       return `<div class="funnel-row"><span>${stage}</span>
         <span class="funnel-bar" style="width:${Math.max(28,width)}%">${count}</span></div>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Create project</button></article>`;
+    }).join("");
     if($("analyticsHeatmap")) $("analyticsHeatmap").innerHTML = $("activityHeatmap")?.innerHTML || "";
     if($("reportTrend")) $("reportTrend").innerHTML = [4,6,5,8,7,9,6].map((v,i)=>
       `<span class="trend-col"><i style="height:${v*11}px"></i><small>${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i]}</small></span>`).join("");
@@ -563,7 +563,7 @@
       return `<div class="bar-row"><span class="bar-label">${sev}</span>
         <span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span>
         <strong class="bar-value">${pct}%</strong></div>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Create project</button></article>`;
+    }).join("");
   }
 
   function renderAll() {
