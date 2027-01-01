@@ -37,20 +37,21 @@ def _connect() -> sqlite3.Connection:
 
 def init_db() -> None:
     if using_mongo():
-        _mongo().create_index("createdAt")
+        _mongo().create_index("createdAt"); _mongo().create_index("id", unique=True)
     else:
         with _connect():
             pass
 
 
 def create_bug(bug: dict) -> dict:
+    """Insert a NEW bug. Never overwrites an existing id."""
     if using_mongo():
         doc = dict(bug)
         _mongo().insert_one(doc)
         doc.pop("_id", None)
         return doc
     with _connect() as conn:
-        conn.execute("INSERT OR REPLACE INTO bugs (id, payload, created_at) VALUES (?, ?, ?)",
+        conn.execute("INSERT INTO bugs (id, payload, created_at) VALUES (?, ?, ?)",
                      (bug["id"], json.dumps(bug), bug["createdAt"]))
     return bug
 
@@ -78,7 +79,13 @@ def get_bug(bug_id: str) -> dict | None:
 
 
 def update_bug(bug: dict) -> dict:
-    return create_bug(bug)
+    if using_mongo():
+        _mongo().replace_one({"id": bug["id"]}, dict(bug), upsert=True)
+        return bug
+    with _connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO bugs (id, payload, created_at) VALUES (?, ?, ?)",
+                     (bug["id"], json.dumps(bug), bug["createdAt"]))
+    return bug
 
 
 def delete_bug(bug_id: str) -> bool:
