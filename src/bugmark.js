@@ -28,6 +28,7 @@ function createBug(input = {}, now = new Date()) {
     createdAt: input.createdAt || now.toISOString(),
     updatedAt: input.updatedAt || now.toISOString(),
     resolvedAt: input.resolvedAt || null,
+    dueDate: input.dueDate || null,
     pageUrl: input.pageUrl || "",
     screenshot: input.screenshot || null,
     networkLogs: input.networkLogs || [],
