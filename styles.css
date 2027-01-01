@@ -660,3 +660,5 @@ main.layout{padding-top:44px}
 .legend-row:nth-child(5) .legend-dot{background:#f87171}
 .workspace-card{max-width:720px;max-height:85vh;overflow-y:auto;animation:pageIn .35s ease}
 .workspace-projects{display:grid;gap:12px;margin:14px 0;max-height:60vh;overflow-y:auto}
+#devChecks{display:flex;flex-wrap:wrap;gap:8px;max-height:90px;overflow-y:auto;border:1px solid #e5e0f5;border-radius:12px;padding:10px}
+.project-card{cursor:pointer}
