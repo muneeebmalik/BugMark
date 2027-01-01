@@ -78,6 +78,12 @@
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+  function drawVertical(el, items) {
+    if (!el) return;
+    const max = Math.max(...items.map((i) => i.value), 1);
+    const colors = ["#7c3aed", "#2563eb", "#0e9f8a", "#e0a83c", "#e05252", "#db2777"];
+    el.innerHTML = `<div class="vchart">${items.map((item,i)=>`<div class="vcol"><strong>${item.value}</strong><span class="vbar" style="height:${Math.max(6,item.value/max*160)}px;background:${item.color||colors[i%colors.length]}"></span><small>${esc(item.label)}</small></div>`).join("")}</div>`;
+  }
   function drawBars(el, items) {
     if (!el) return;
     if (!items.length) { el.innerHTML = '<p class="empty">No data yet</p>'; return; }
@@ -253,11 +259,11 @@
     $("statAvgFix").textContent = s.avgResolutionHours === null ? "—" : `${s.avgResolutionHours}h`;
     $("statResolved").textContent = s.resolved;
     $("statProjects").textContent = Object.keys(s.byProject).length;
-    drawBars($("statusChart"), Object.entries(s.byStatus).map(([label, value]) => ({ label, value })));
+    drawVertical($("statusChart"), Object.entries(s.byStatus).map(([label, value]) => ({ label, value })));
     const sevColors = { Critical: "#b3261e", High: "#e65100", Medium: "#e0a83c", Low: "#0e9f8a" };
-    drawBars($("severityChart"), Object.entries(s.bySeverity)
+    drawVertical($("severityChart"), Object.entries(s.bySeverity)
       .map(([label, value]) => ({ label, value, color: sevColors[label] })));
-    drawBars($("projectChart"), Object.entries(s.byProject).map(([label, value]) => ({ label, value })));
+    drawVertical($("projectChart"), Object.entries(s.byProject).map(([label, value]) => ({ label, value })));
   }
 
   function renderWeekly() {
