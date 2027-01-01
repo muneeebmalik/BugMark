@@ -600,3 +600,7 @@ main.layout{padding-top:44px}
 .modal-card p{color:#555;line-height:1.6}
 #logoutLink{display:inline-block;margin-top:6px;background:#fff;color:#4c1d95!important;padding:4px 12px;border-radius:999px;font-weight:700;text-decoration:none}
 .side-user{margin-top:22px;background:rgba(255,255,255,.1);border-radius:16px;padding:14px}
+.hero{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.5) transparent}
+.hero::-webkit-scrollbar{width:6px}
+.hero::-webkit-scrollbar-thumb{background:rgba(255,255,255,.45);border-radius:999px}
+.hero::-webkit-scrollbar-track{background:transparent}
