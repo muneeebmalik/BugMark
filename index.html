@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=56" />
+    <link rel="stylesheet" href="styles.css?v=57" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' http: https:;" />
@@ -91,6 +91,7 @@
         <button type="button" class="icon-btn" id="helpBtn" aria-label="Help">?</button>
         <button id="themeBtn" type="button" class="theme-toggle top-theme" aria-label="Toggle dark mode"><span class="theme-knob">☀️</span></button>
         <button type="button" id="topNewBugBtn">+ New Bug</button>
+        <button type="button" class="ghost" id="langBtn" aria-label="Toggle Urdu / English">EN | اردو</button>
         <button type="button" class="ghost" id="last7Btn">📅 Last 7 days ▾</button>
       </div>
       <section class="card reveal page" id="dashboard" data-page="dashboard">
@@ -103,10 +104,10 @@
           </div>
         </div>
         <div class="stats-row">
-          <div class="stat"><span class="stat-icon purple">📍</span><b id="statTotal">0</b><span>Total bugs</span><em class="trend up">↗ 2 this week</em></div>
-          <div class="stat"><span class="stat-icon blue">◉</span><b id="statOpen">0</b><span>Open</span><em class="trend neutral">↗ 1 new today</em></div>
-          <div class="stat"><span class="stat-icon red">⚠</span><b id="statCritical">0</b><span>Critical open</span><em class="trend danger">● Needs attention</em></div>
-          <div class="stat"><span class="stat-icon amber">◷</span><b id="statOverdue">0</b><span>SLA overdue</span><em class="trend warn">● Action required</em></div>
+          <div class="stat"><span class="stat-icon purple">📍</span><b id="statTotal">0</b><span>Total bugs</span><em class="trend up" id="trendTotal">—</em></div>
+          <div class="stat"><span class="stat-icon blue">◉</span><b id="statOpen">0</b><span>Open</span><em class="trend neutral" id="trendOpen">—</em></div>
+          <div class="stat"><span class="stat-icon red">⚠</span><b id="statCritical">0</b><span>Critical open</span><em class="trend danger" id="trendCritical">—</em></div>
+          <div class="stat"><span class="stat-icon amber">◷</span><b id="statOverdue">0</b><span>SLA overdue</span><em class="trend warn" id="trendOverdue">—</em></div>
         </div>
         <div class="dash-grid heat-grid">
           <div class="panel">
@@ -148,6 +149,8 @@
         <div class="actions">
           <button id="goReportBtn" type="button">➕ Report a bug</button>
           <button id="sampleBtn" type="button" class="ghost">Load sample data</button>
+          <button id="sampleToggleBtn" type="button" class="ghost">Hide sample data</button>
+          <button id="sampleClearBtn" type="button" class="ghost">Clear sample data</button>
           <button id="backupBtn" type="button" class="ghost">⬇ Backup JSON</button>
           <label class="ghost file-label">⬆ Restore JSON<input id="restoreInput" type="file" accept="application/json" hidden /></label>
           <span class="note" id="sampleBadge"></span>
@@ -197,10 +200,10 @@
           <label><span>Assignee</span><input id="bugAssignee" type="text" value="Unassigned" /></label>
         </div>
         <div class="compare-selects">
-          <label><span>Severity</span>
+          <label><span>Severity (impact)</span>
             <select id="bugSeverity"><option>Critical</option><option>High</option><option selected>Medium</option><option>Low</option></select>
           </label>
-          <label><span>Priority</span>
+          <label><span>Priority (order: P0 first)</span>
             <select id="bugPriority"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
           </label>
         </div>
@@ -235,7 +238,9 @@
         </div>
         <label><span>What went wrong?</span><input id="guestTitle" type="text" placeholder="e.g. Payment button does nothing" /></label>
         <label><span>Details</span><textarea id="guestDesc" rows="4" placeholder="Steps, page link, what you expected..."></textarea></label>
+        <label class="hp-field" aria-hidden="true">Website<input id="guestWebsite" type="text" tabindex="-1" autocomplete="off" /></label>
         <div class="actions"><button id="guestSubmitBtn" type="button">📍 Send report</button></div>
+        <p class="note" id="guestTracking" role="status"></p>
       </section>
 
 
@@ -253,11 +258,11 @@
       </section>
 
       <section class="card reveal page" id="members" data-page="members">
-        <h2>👥 Members</h2>
+        <h2>👥 Team</h2>
         <p class="note page-sub">People in this workspace, their roles and workload.</p>
         <div class="member-list" id="memberList"></div>
         <div class="api-box">
-          <strong>Invite a member</strong>
+          <strong>Invite a team member (demo)</strong>
           <div class="rank-controls">
             <input id="inviteEmail" type="email" placeholder="teammate@company.com" />
             <button id="inviteBtn" type="button">Send invite</button>
@@ -269,7 +274,7 @@
 
       <section class="card reveal page" id="sprint" data-page="sprint">
         <h2>🏃 Sprint planning</h2>
-        <p class="note page-sub">Current sprint, burndown and team capacity.</p>
+        <p class="note page-sub">Computed from current bug data — burndown shows remaining bugs, capacity shows open points per developer.</p>
         <div class="stats-row" id="sprintStats"></div>
         <div class="velocity-box"><span>Velocity</span><b id="velocityValue">0</b><small id="velocityNote">story points done</small></div>
         <h3>Burndown (bugs remaining)</h3>
@@ -284,7 +289,7 @@
         <h2>🔔 Activity &amp; notifications</h2>
         <p class="note page-sub">Everything that changed, and where alerts go.</p>
         <div class="panel">
-          <h3>Notification preferences</h3>
+          <h3>Notification preferences (demo)</h3>
           <div class="pref-list">
             <label><span>✉️ Email alerts<small>Critical bugs and SLA breaches</small></span><input type="checkbox" checked /></label>
             <label><span>💬 Slack alerts<small>New bugs in #bugmark channel</small></span><input type="checkbox" checked /></label>
@@ -301,7 +306,7 @@
               <input id="messageInput" type="text" placeholder="Message the team... @Ali" />
               <button id="sendMessageBtn" type="button">Send</button>
             </div>
-            <p class="note">Synced with Slack #bugmark when connected.</p>
+            <p class="note">Demo messages — not synced with Slack. Connect Slack to enable.</p>
           </div>
         </div>
       </section>
@@ -309,6 +314,7 @@
       <section class="card reveal page" id="sla" data-page="sla">
         <h2>⏱️ SLA &amp; escalation</h2>
         <p class="note page-sub">Countdowns, breach risk and who gets paged.</p>
+        <label class="note"><input type="checkbox" id="slaBusinessHours" /> Business-hours SLA (Mon–Fri, 9–17)</label>
         <div class="stats-row" id="slaStats"></div>
         <h3>Closest to breaching</h3>
         <div id="slaList"></div>
@@ -321,12 +327,12 @@
         <h3>🌡️ Breach risk heatmap</h3>
         <div class="heatmap" id="slaHeatmap"></div>
         <div class="stats-row">
-          <div class="stat"><b>1.8h</b><span>Avg first response</span></div>
-          <div class="stat"><b>14h</b><span>Avg resolution</span></div>
-          <div class="stat"><b>92%</b><span>Responded in time</span></div>
-          <div class="stat"><b>Ali Raza</b><span>On-call rotation</span></div>
+          <div class="stat"><b id="slaAvgResponse">—</b><span>Avg first response</span></div>
+          <div class="stat"><b id="slaAvgResolution">—</b><span>Avg resolution</span></div>
+          <div class="stat"><b id="slaResponded">—</b><span>Responded in time</span></div>
+          <div class="stat"><b id="slaOnCall">—</b><span>Most open critical (on-call)</span></div>
         </div>
-        <p class="note">On-call this week: <strong>Ali Raza</strong> (backup: Hassan Tariq) · Escalate → notify → time remaining shown per bug above.</p>
+        <p class="note" id="slaOnCallNote">On-call is derived from open critical load.</p>
       </section>
 
       <section class="card reveal page" id="integrations" data-page="integrations">
@@ -337,11 +343,11 @@
           <button type="button">Available</button><button type="button">Browse all</button>
         </div>
         <div class="panel">
-          <strong>Connect a tool to sync bugs both ways</strong>
+          <strong>Connect a tool to sync bugs both ways (demo preview)</strong>
           <div class="rank-controls">
             <input id="integrationSearch" type="search" placeholder="🔍 Search integrations..." />
           </div>
-          <p class="note">Sync status: <b style="color:#0b6e5d">● All systems synced</b> · Last sync 2 min ago</p>
+          <p class="note">Sync status: <b>Demo only</b> — no tool is actually connected or synced.</p>
         </div>
         <div class="project-grid" id="integrationGrid"></div>
         <div class="api-box">
@@ -364,14 +370,14 @@
       </section>
 
       <section class="card reveal page" id="insights" data-page="insights">
-        <h2>🤖 AI insights</h2>
-        <p class="note page-sub">Patterns in your bugs, predicted hotspots and release readiness.</p>
+        <h2>✨ Smart Insights</h2>
+        <p class="note page-sub">Patterns in your bugs from rule-based heuristics (not AI), hotspots and release readiness.</p>
         <div class="stats-row" id="insightStats"></div>
         <h3>🔥 Bug hotspots by project</h3>
         <div id="hotspotList"></div>
         <h3>🧬 Likely duplicate clusters</h3>
         <div id="duplicateList"></div>
-        <h3>📝 Weekly AI summary</h3>
+        <h3>📝 Weekly summary</h3>
         <pre class="weekly-report" id="aiSummary"></pre>
       </section>
 
@@ -388,7 +394,7 @@
         <button type="button" class="ghost" id="exportPdfBtn">⬇ Export PDF</button></div>
         <h3>Bugs trend</h3><div class="trend-bars" id="reportTrend"></div>
         <h3>Resolution by severity</h3><div id="reportSeverity"></div>
-        <div class="panel-head"><h3>Scheduled reports</h3><button type="button" id="scheduleReportBtn">+ Schedule</button></div>
+        <div class="panel-head"><h3>Scheduled reports (demo)</h3><button type="button" id="scheduleReportBtn">+ Schedule</button></div>
         <div class="table-wrap"><table><thead><tr><th>Report</th><th>Recipients</th><th>Last sent</th><th>Format</th><th></th></tr></thead>
         <tbody>
           <tr><td>Weekly Bug Summary</td><td>team@bugmark.app</td><td>Mon 09:00</td><td>PDF</td><td><a href="#reports">View all</a></td></tr>
@@ -411,7 +417,7 @@
           <div class="panel square"><h3>Bugs by Status</h3><p class="note">Distribution of all bugs</p><div id="donutChart" class="donut"></div><div id="statusLegend"></div></div>
           <div class="panel"><h3>Severity by Project</h3><p class="note">Bug count stacked by severity</p><div id="severityChart2"></div></div>
           <div class="panel"><h3>Bugs Trend</h3><p class="note">New vs Resolved over the last 30 days</p><svg viewBox="0 0 600 220" class="trend-svg" role="img" aria-label="New vs resolved bugs, last 30 days"><path id="trendNewPath" d="" fill="none" stroke="#7c3aed" stroke-width="3"/><path id="trendResolvedPath" d="" fill="none" stroke="#10b981" stroke-width="3"/></svg><p class="note">● New Bugs &nbsp; ● Resolved</p></div>
-          <div class="panel square"><h3>Key Insights</h3><p class="note">AI-generated summary</p><p>↗ <strong>Resolution is improving</strong><br><span class="note">Resolved bugs are trending up.</span></p><p>🔔 <strong>Critical bugs need attention</strong><br><span class="note">Check the most urgent list on Dashboard.</span></p><p>📊 <strong>Mobile App trending up</strong><br><span class="note">New bugs increased in the last 2 weeks.</span></p></div>
+          <div class="panel square"><h3>Key Insights</h3><p class="note">Computed from your bug data</p><p>↗ <strong>Resolution is improving</strong><br><span class="note">Resolved bugs are trending up.</span></p><p>🔔 <strong>Critical bugs need attention</strong><br><span class="note">Check the most urgent list on Dashboard.</span></p><p>📊 <strong>Mobile App trending up</strong><br><span class="note">New bugs increased in the last 2 weeks.</span></p></div>
         </div>
         <h3>📅 Weekly report</h3>
         <p class="note">Last 7 days at a glance — copy it into WhatsApp, email or your standup.</p>
@@ -435,7 +441,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=47"></script>
-    <script src="src/app.js?v=47"></script>
+    <script src="src/app.js?v=48"></script>
       <div class="search-overlay" id="searchOverlay" hidden>
       <div class="search-box">
         <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />
