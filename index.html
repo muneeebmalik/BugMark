@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=10" />
+    <link rel="stylesheet" href="styles.css?v=11" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
@@ -58,6 +58,11 @@
           <a href="#guest" data-nav="guest">🔗 Guest link</a>
           <a href="#projects" data-nav="projects">🗂️ Projects</a>
           <a href="#members" data-nav="members">👥 Members</a>
+          <a href="#sprint" data-nav="sprint">🏃 Sprint</a>
+          <a href="#activity" data-nav="activity">🔔 Activity</a>
+          <a href="#sla" data-nav="sla">⏱️ SLA</a>
+          <a href="#integrations" data-nav="integrations">🧩 Integrations</a>
+          <a href="#insights" data-nav="insights">🤖 AI Insights</a>
         </nav>
         <div class="side-user" id="sideUser"><span class="avatar">MA</span><span><strong>Muneeb Asif</strong><small>Product Lead</small></span></div>
         <div class="hero-pills" aria-hidden="true">
@@ -195,6 +200,72 @@
         </div>
       </section>
 
+
+      <section class="card reveal page" id="sprint" data-page="sprint">
+        <h2>🏃 Sprint planning</h2>
+        <p class="note page-sub">Current sprint, burndown and team capacity.</p>
+        <div class="stats-row" id="sprintStats"></div>
+        <h3>Burndown (bugs remaining)</h3>
+        <div class="burndown" id="burndown"></div>
+        <h3>Developer capacity</h3>
+        <div id="capacityList"></div>
+        <h3>Sprint backlog</h3>
+        <div id="sprintBacklog"></div>
+      </section>
+
+      <section class="card reveal page" id="activity" data-page="activity">
+        <h2>🔔 Activity &amp; notifications</h2>
+        <p class="note page-sub">Everything that changed, and where alerts go.</p>
+        <div class="notify-prefs">
+          <label><input type="checkbox" checked /> Email alerts</label>
+          <label><input type="checkbox" checked /> Slack alerts</label>
+          <label><input type="checkbox" /> WhatsApp alerts</label>
+          <label><input type="checkbox" checked /> @mentions only</label>
+        </div>
+        <div class="timeline" id="activityFeed"></div>
+      </section>
+
+      <section class="card reveal page" id="sla" data-page="sla">
+        <h2>⏱️ SLA &amp; escalation</h2>
+        <p class="note page-sub">Countdowns, breach risk and who gets paged.</p>
+        <div class="stats-row" id="slaStats"></div>
+        <h3>Closest to breaching</h3>
+        <div id="slaList"></div>
+        <h3>Escalation rules</h3>
+        <ul class="rules-list">
+          <li>🔴 Critical unassigned for 2h → page Project Lead</li>
+          <li>🟠 SLA at 75% → notify assignee on Slack</li>
+          <li>🟡 SLA breached → escalate to Admin + client email</li>
+        </ul>
+        <p class="note">On-call this week: <strong>Ali Raza</strong> (backup: Hassan Tariq)</p>
+      </section>
+
+      <section class="card reveal page" id="integrations" data-page="integrations">
+        <h2>🧩 Integrations</h2>
+        <p class="note page-sub">Connect BugMark with the tools your team already uses.</p>
+        <div class="project-grid" id="integrationGrid"></div>
+        <div class="api-box">
+          <strong>Webhook</strong>
+          <div class="rank-controls">
+            <input id="webhookUrl" type="url" placeholder="https://your-server.com/bugmark-webhook" />
+            <button id="webhookBtn" type="button">Save webhook</button>
+          </div>
+          <p class="note" id="webhookNote">Bug created / status changed events are POSTed as JSON.</p>
+        </div>
+      </section>
+
+      <section class="card reveal page" id="insights" data-page="insights">
+        <h2>🤖 AI insights</h2>
+        <p class="note page-sub">Patterns in your bugs, predicted hotspots and release readiness.</p>
+        <div class="stats-row" id="insightStats"></div>
+        <h3>🔥 Bug hotspots by project</h3>
+        <div id="hotspotList"></div>
+        <h3>🧬 Likely duplicate clusters</h3>
+        <div id="duplicateList"></div>
+        <h3>📝 Weekly AI summary</h3>
+        <pre class="weekly-report" id="aiSummary"></pre>
+      </section>
+
       <section class="card reveal page" id="analytics" data-page="analytics">
         <h2>📊 Analytics</h2>
         <p class="note page-sub">Resolution performance and bug distribution.</p>
@@ -230,7 +301,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=8"></script>
+    <script src="src/app.js?v=9"></script>
       <div class="search-overlay" id="searchOverlay" hidden>
       <div class="search-box">
         <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />

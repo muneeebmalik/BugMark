@@ -87,7 +87,7 @@
       </div>`).join("");
   }
 
-  const PAGES = ["dashboard", "bugs", "report", "board", "analytics", "guest", "projects", "members"];
+  const PAGES = ["dashboard", "bugs", "report", "board", "analytics", "guest", "projects", "members", "sprint", "activity", "sla", "integrations", "insights"];
   function showPage(page, pushHash = true) {
     if (!PAGES.includes(page)) page = "dashboard";
     document.querySelectorAll(".page").forEach((el) =>
@@ -351,6 +351,117 @@
     }).join("");
   }
 
+  function pointsFor(bug) {
+    return { Critical: 8, High: 5, Medium: 3, Low: 1 }[bug.severity] || 3;
+  }
+  function renderSprint() {
+    const open = bugs.filter(BM.isOpen);
+    const totalPoints = bugs.reduce((sum, b) => sum + pointsFor(b), 0);
+    const donePoints = bugs.filter((b) => !BM.isOpen(b)).reduce((sum, b) => sum + pointsFor(b), 0);
+    $("sprintStats").innerHTML = `
+      <div class="stat"><b>Sprint 14</b><span>6 days left</span></div>
+      <div class="stat"><b>${donePoints}/${totalPoints}</b><span>Story points done</span></div>
+      <div class="stat"><b>${open.length}</b><span>Bugs remaining</span></div>
+      <div class="stat"><b>${totalPoints ? Math.round(donePoints / totalPoints * 100) : 0}%</b><span>Sprint progress</span></div>`;
+    const days = 10;
+    $("burndown").innerHTML = Array.from({ length: days }, (_, i) => {
+      const ideal = Math.round(bugs.length * (1 - i / (days - 1)));
+      const actual = Math.max(open.length, bugs.length - Math.round((bugs.length - open.length) * i / (days - 1)));
+      const h = Math.max(6, actual / Math.max(1, bugs.length) * 120);
+      return `<div class="burn-col" title="Day ${i + 1}: ${actual} remaining (ideal ${ideal})">
+        <span class="burn-bar" style="height:${h}px"></span><small>${i + 1}</small></div>`;
+    }).join("");
+    const devs = MEMBERS.filter((m) => m.role === "Developer" || m.role === "Project Lead");
+    $("capacityList").innerHTML = devs.map((m) => {
+      const load = open.filter((b) => b.assignee === m.name).reduce((sum, b) => sum + pointsFor(b), 0);
+      const pct = Math.min(100, load / 20 * 100);
+      return `<div class="bar-row"><span class="bar-label">${avatarFor(m.name)} ${m.name}</span>
+        <span class="bar-track"><span class="bar-fill" style="width:${pct}%;background:${pct > 80 ? "#b3261e" : "#7c3aed"}"></span></span>
+        <strong class="bar-value">${load} pts</strong></div>`;
+    }).join("");
+    $("sprintBacklog").innerHTML = open
+      .sort((x, y) => BM.urgencyScore(y) - BM.urgencyScore(x)).slice(0, 6)
+      .map((b) => `<div class="member-row"><span class="badge ${b.severity}">${b.severity}</span>
+        <span><strong>${esc(b.title)}</strong><small>${b.id} · ${esc(b.project)}</small></span>
+        <b>${pointsFor(b)} pts</b></div>`).join("");
+  }
+  function renderActivity() {
+    const events = bugs.slice(0, 8).map((b, i) => ({
+      who: b.reporter || "Guest", what: i % 3 === 0 ? "reported" : i % 3 === 1 ? "moved to " + b.status : "commented on",
+      bug: b, when: `${i + 1}h ago`,
+    }));
+    $("activityFeed").innerHTML = events.map((e) => `
+      <div class="timeline-item">${avatarFor(e.who)}
+        <span><strong>${esc(e.who)}</strong> ${e.what} <b>${e.bug.id}</b> ${esc(e.bug.title)}
+        <small>${e.when} · ${esc(e.bug.project)}</small></span></div>`).join("");
+  }
+  function renderSla() {
+    const open = bugs.filter(BM.isOpen);
+    const overdue = open.filter((b) => BM.isOverdue(b));
+    $("slaStats").innerHTML = `
+      <div class="stat"><b>${overdue.length}</b><span>Breached</span></div>
+      <div class="stat"><b>${open.length - overdue.length}</b><span>Within SLA</span></div>
+      <div class="stat"><b>${open.length ? Math.round((open.length - overdue.length) / open.length * 100) : 100}%</b><span>SLA compliance</span></div>
+      <div class="stat"><b>Ali Raza</b><span>On-call</span></div>`;
+    $("slaList").innerHTML = open
+      .sort((x, y) => BM.urgencyScore(y) - BM.urgencyScore(x)).slice(0, 6)
+      .map((b) => `<div class="member-row"><span class="badge ${b.severity}">${b.severity}</span>
+        <span><strong>${esc(b.title)}</strong><small>${b.id} · ${b.assignee || "Unassigned"}</small></span>
+        <b style="color:${BM.isOverdue(b) ? "#b3261e" : "#0b6e5d"}">${BM.isOverdue(b) ? "⏰ Breached" : "✓ On track"}</b></div>`).join("");
+  }
+  function renderIntegrations() {
+    const tools = [
+      ["🐙 GitHub", "Link commits & PRs to bugs", true],
+      ["💬 Slack", "New bug alerts in channel", true],
+      ["📋 ClickUp", "Sync tasks both ways", false],
+      ["🎫 Jira", "Import issues", false],
+      ["🟢 WhatsApp", "Critical bug alerts", false],
+      ["✉️ Email", "Daily digest", true],
+    ];
+    $("integrationGrid").innerHTML = tools.map(([name, desc, on]) => `
+      <article class="project-card"><h3>${name}</h3><p>${desc}</p>
+      <button type="button" class="${on ? "" : "ghost"}" data-integration="${name}">${on ? "✓ Connected" : "Connect"}</button></article>`).join("");
+    $("integrationGrid").querySelectorAll("[data-integration]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const connected = btn.textContent.includes("Connected");
+        btn.textContent = connected ? "Connect" : "✓ Connected";
+        btn.classList.toggle("ghost", connected);
+        toast(`${btn.dataset.integration} ${connected ? "disconnected" : "connected"}`);
+      }));
+  }
+  function renderInsights() {
+    const open = bugs.filter(BM.isOpen);
+    const critical = open.filter((b) => b.severity === "Critical").length;
+    const readiness = Math.max(0, 100 - critical * 18 - open.filter((b) => BM.isOverdue(b)).length * 10);
+    $("insightStats").innerHTML = `
+      <div class="stat"><b>${readiness}%</b><span>Release readiness</span></div>
+      <div class="stat"><b>${critical}</b><span>Critical open</span></div>
+      <div class="stat"><b>${open.length}</b><span>Open bugs</span></div>
+      <div class="stat"><b>${bugs.length}</b><span>Total tracked</span></div>`;
+    const byProject = {};
+    for (const b of bugs) byProject[b.project || "General"] = (byProject[b.project || "General"] || 0) + 1;
+    const max = Math.max(...Object.values(byProject), 1);
+    $("hotspotList").innerHTML = Object.entries(byProject).sort((a, b) => b[1] - a[1])
+      .map(([project, count]) => `<div class="bar-row"><span class="bar-label">${esc(project)}</span>
+        <span class="bar-track"><span class="bar-fill" style="width:${count / max * 100}%;background:${count === max ? "#b3261e" : "#7c3aed"}"></span></span>
+        <strong class="bar-value">${count}</strong></div>`).join("");
+    const clusters = [];
+    for (let i = 0; i < bugs.length; i++) {
+      for (let j = i + 1; j < bugs.length; j++) {
+        if (BM.similarity(bugs[i], bugs[j]) >= 25) clusters.push([bugs[i], bugs[j]]);
+      }
+    }
+    $("duplicateList").innerHTML = clusters.length
+      ? clusters.slice(0, 4).map(([a, b]) =>
+        `<div class="member-row"><span>🧬</span><span><strong>${a.id} ↔ ${b.id}</strong><small>${esc(a.title)} / ${esc(b.title)}</small></span><b>${BM.similarity(a, b)}%</b></div>`).join("")
+      : '<p class="empty">No likely duplicates right now. 🎉</p>';
+    const top = Object.entries(byProject).sort((a, b) => b[1] - a[1])[0];
+    $("aiSummary").textContent =
+      `This week: ${open.length} bugs open, ${critical} critical. ` +
+      `Hottest area is ${top ? top[0] : "—"} with ${top ? top[1] : 0} reports. ` +
+      `Release readiness is ${readiness}% — ${readiness >= 80 ? "safe to ship after a final check." : "fix critical and overdue bugs before releasing."}`;
+  }
+
   function renderAll() {
     renderDashboard();
     renderBugs();
@@ -358,6 +469,11 @@
     renderAnalytics();
     renderProjects();
     renderMembers();
+    renderSprint();
+    renderActivity();
+    renderSla();
+    renderIntegrations();
+    renderInsights();
     const bugsNav = document.querySelector('[data-nav="bugs"]');
     if (bugsNav) bugsNav.innerHTML = `📍 Bugs <span class="nav-badge">${bugs.filter(BM.isOpen).length}</span>`;
   renderWeekly();
