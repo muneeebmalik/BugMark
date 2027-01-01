@@ -653,3 +653,8 @@ main.layout{padding-top:44px}
 .vchart{height:190px}
 .trend-svg{height:170px}
 .analytics-grid{grid-template-columns:repeat(3,1fr);width:100%}
+.legend-dot{width:10px;height:10px;border-radius:50%;background:#7c3aed;display:inline-block}
+.legend-row:nth-child(2) .legend-dot{background:#a78bfa}
+.legend-row:nth-child(3) .legend-dot{background:#22c55e}
+.legend-row:nth-child(4) .legend-dot{background:#e9d5ff}
+.legend-row:nth-child(5) .legend-dot{background:#f87171}
