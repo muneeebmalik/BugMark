@@ -266,3 +266,11 @@ button.ghost{background:#f1efff;color:#5b21b6;border:1.5px solid #ddd3fb}
   .side-user{display:none}
   .dock{display:flex}
 }
+/* layout polish */
+main.layout{grid-template-columns:minmax(0,1120px);justify-content:start}
+#dashboard.page.active{display:flex;flex-direction:column}
+#dashboard .api-box{order:2}
+#dashboard .actions{order:3}
+canvas{max-height:320px}
+[data-theme="dark"] .api-box{background:#1d1d47;color:#eceaf7}
+[data-theme="dark"] .stat{background:#1d1d47;color:#eceaf7}
