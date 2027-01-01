@@ -382,5 +382,33 @@
     setTimeout(() => ripple.remove(), 650);
   });
 
+  // ── Extension / API connection ──────────────────────────────
+  const apiInput = $("apiUrl");
+  apiInput.value = localStorage.getItem("bugmark-api-url") || "http://localhost:8000";
+  async function syncFromApi(showToast = true) {
+    const base = apiInput.value.trim().replace(/\/$/, "");
+    if (!base) return;
+    localStorage.setItem("bugmark-api-url", base);
+    try {
+      const res = await fetch(`${base}/api/bugs`);
+      if (!res.ok) throw new Error(String(res.status));
+      const remote = await res.json();
+      const known = new Set(bugs.map((b) => b.id));
+      const fresh = remote.filter((b) => !known.has(b.id))
+        .map((b) => BM.createBug({ ...b, status: b.status || "Inbox" }));
+      bugs = [...fresh, ...bugs];
+      save(); renderAll();
+      $("apiStatus").textContent =
+        `🟢 Connected to ${base} — ${remote.length} report(s) on the server, ${fresh.length} new in your inbox.`;
+      if (showToast) toast(fresh.length ? `${fresh.length} new report(s) synced` : "Dashboard is up to date");
+    } catch {
+      $("apiStatus").textContent =
+        "⚪ API not reachable. Start the backend (uvicorn app.main:app) — extension reports queue offline until then.";
+      if (showToast) toast("API not reachable yet");
+    }
+  }
+  $("connectApiBtn").addEventListener("click", () => syncFromApi(true));
+  syncFromApi(false);
+
   showPage(location.hash.slice(1) || "dashboard", false);
 })();

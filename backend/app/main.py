@@ -50,6 +50,8 @@ class BugIn(BaseModel):
     networkLogs: list[dict] = []
     consoleLogs: list[dict] = []
     environment: dict | None = None
+    element: dict | None = None
+    videoDataUrl: str | None = None
 
 
 class BugPatch(BaseModel):
