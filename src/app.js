@@ -529,6 +529,29 @@
     if(weekly && $("reportsWeekly")) $("reportsWeekly").textContent = weekly.textContent;
   }
 
+  function renderFunnel() {
+    if(!$("funnelList")) return;
+    const stages = BM.STATUSES || ["Inbox","Open","In Progress","In Review","Resolved","Closed"];
+    const max = Math.max(1, bugs.length);
+    $("funnelList").innerHTML = stages.map((stage,i)=>{
+      const count = bugs.filter(b=>b.status===stage).length;
+      const width = 100 - i*11;
+      return `<div class="funnel-row"><span>${stage}</span>
+        <span class="funnel-bar" style="width:${Math.max(28,width)}%">${count}</span></div>`;
+    }).join("");
+    if($("analyticsHeatmap")) $("analyticsHeatmap").innerHTML = $("activityHeatmap")?.innerHTML || "";
+    if($("reportTrend")) $("reportTrend").innerHTML = [4,6,5,8,7,9,6].map((v,i)=>
+      `<span class="trend-col"><i style="height:${v*11}px"></i><small>${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i]}</small></span>`).join("");
+    if($("reportSeverity")) $("reportSeverity").innerHTML = ["Critical","High","Medium","Low"].map(sev=>{
+      const total = bugs.filter(b=>b.severity===sev).length;
+      const done = bugs.filter(b=>b.severity===sev && !BM.isOpen(b)).length;
+      const pct = total ? Math.round(done/total*100) : 0;
+      return `<div class="bar-row"><span class="bar-label">${sev}</span>
+        <span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span>
+        <strong class="bar-value">${pct}%</strong></div>`;
+    }).join("");
+  }
+
   function renderAll() {
     renderDashboard();
     renderBugs();
@@ -545,8 +568,9 @@
     renderCalendar();
     renderWorkload();
     renderReports();
+    renderFunnel();
     const bugsNav = document.querySelector('[data-nav="bugs"]');
-    if (bugsNav) bugsNav.innerHTML = `🐞 My Bugs <span class="nav-badge">${bugs.filter(BM.isOpen).length}</span>`;
+    if (bugsNav) bugsNav.innerHTML = `◎ My Bugs <span class="nav-badge">${bugs.filter(BM.isOpen).length}</span>`;
   renderWeekly();
   }
 
@@ -830,6 +854,18 @@
     renderSearch("");
   });
   $("dashReportBtn")?.addEventListener("click", () => showPage("report"));
+
+  $("topSearchBtn")?.addEventListener("click", () => {
+    $("searchOverlay").hidden = false; $("globalSearch").focus(); renderSearch("");
+  });
+  $("topNewBugBtn")?.addEventListener("click", () => showPage("report"));
+  document.querySelectorAll(".tabs").forEach((tabs) => {
+    tabs.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => {
+      tabs.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      toast(btn.textContent.trim());
+    }));
+  });
 
   showPage(location.hash.slice(1) || "dashboard", false);
 })();

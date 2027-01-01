@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=19" />
+    <link rel="stylesheet" href="styles.css?v=20" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
@@ -87,6 +87,13 @@
     </header>
 
     <main class="wrap layout">
+      <div class="topbar">
+        <button type="button" class="top-search" id="topSearchBtn">🔍 Search bugs, projects, people... <kbd>⌘K</kbd></button>
+        <button type="button" class="icon-btn" aria-label="Notifications">🔔<i class="notif-dot"></i></button>
+        <button type="button" class="icon-btn" aria-label="Help">?</button>
+        <button type="button" id="topNewBugBtn">+ New Bug</button>
+        <button type="button" class="ghost">📅 Last 7 days ▾</button>
+      </div>
       <section class="card reveal page" id="dashboard" data-page="dashboard">
         <div class="dash-head">
           <div><h2 class="greeting">Good morning, Muneeb</h2>
@@ -146,7 +153,11 @@
       </section>
 
       <section class="card reveal page" id="bugs" data-page="bugs">
-        <h2>🐛 Bugs</h2>
+        <h2>My Bugs</h2>
+        <div class="tabs" id="bugTabs">
+          <button type="button" class="active">All Bugs</button><button type="button">My Bugs</button>
+          <button type="button">Project</button><button type="button">Test Run</button><button type="button">Insights</button>
+        </div>
         <p class="note page-sub">Search, filter and open any bug to update status or comment.</p>
         <div class="rank-controls">
           <input id="bugSearch" type="search" placeholder="🔎 Search bugs…" />
@@ -229,6 +240,10 @@
       <section class="card reveal page" id="projects" data-page="projects">
         <h2>🗂️ Projects</h2>
         <p class="note page-sub">Every project in this workspace, with its bugs and team.</p>
+        <div class="tabs" id="projectTabs">
+          <button type="button" class="active">All Projects</button><button type="button">Active</button>
+          <button type="button">On Hold</button><button type="button">Completed</button><button type="button">Archived</button>
+        </div>
         <div class="project-grid" id="projectGrid"></div>
       </section>
 
@@ -312,6 +327,10 @@
       <section class="card reveal page" id="integrations" data-page="integrations">
         <h2>🧩 Integrations</h2>
         <p class="note page-sub">Connect BugMark with the tools your team already uses.</p>
+        <div class="tabs" id="integrationTabs">
+          <button type="button" class="active">All</button><button type="button">Connected</button>
+          <button type="button">Available</button><button type="button">Browse all</button>
+        </div>
         <div class="panel">
           <strong>Connect a tool to sync bugs both ways</strong>
           <div class="rank-controls">
@@ -355,13 +374,22 @@
       <section class="card reveal page" id="calendar" data-page="calendar">
         <h2>📅 Calendar</h2><p class="note" id="bigCalendarMonth"></p><p class="note page-sub">Bug deadlines and sprint dates.</p>
         <div class="mini-calendar big" id="bigCalendar"></div>
-        <h3>Upcoming deadlines</h3><div id="deadlineList"></div>
+        <h3>Upcoming deadlines</h3><p class="note">5 deadlines this week</p><div id="deadlineList"></div>
       </section>
       <section class="card reveal page" id="reports" data-page="reports">
         <h2>📄 Reports</h2><p class="note page-sub">Weekly reports, exports and scheduled summaries.</p>
         <div class="stats-row" id="reportStats"></div>
         <div class="actions"><button type="button" id="exportCsvBtn">⬇ Export CSV</button>
         <button type="button" class="ghost" id="exportPdfBtn">⬇ Export PDF</button></div>
+        <h3>Bugs trend</h3><div class="trend-bars" id="reportTrend"></div>
+        <h3>Resolution by severity</h3><div id="reportSeverity"></div>
+        <div class="panel-head"><h3>Scheduled reports</h3><button type="button" id="scheduleReportBtn">+ Schedule</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Report</th><th>Recipients</th><th>Last sent</th><th>Format</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>Weekly Bug Summary</td><td>team@bugmark.app</td><td>Mon 09:00</td><td>PDF</td><td><a href="#reports">View all</a></td></tr>
+          <tr><td>Critical Bugs Digest</td><td>lead@bugmark.app</td><td>Today 08:00</td><td>Email</td><td><a href="#reports">View all</a></td></tr>
+          <tr><td>SLA Compliance</td><td>client@company.com</td><td>Fri 17:00</td><td>CSV</td><td><a href="#reports">View all</a></td></tr>
+        </tbody></table></div>
         <h3>Weekly report</h3><pre class="weekly-report" id="reportsWeekly"></pre>
       </section>
 
@@ -378,6 +406,8 @@
         <div id="statusChart" class="chart-bars"></div>
         <h3>Bugs by severity</h3>
         <div id="severityChart" class="chart-bars"></div>
+        <h3>🔻 Resolution funnel</h3><div id="funnelList"></div>
+        <h3>🔥 Bugs by heatmap</h3><div class="heatmap-grid" id="analyticsHeatmap"></div>
         <h3>📅 Weekly report</h3>
         <p class="note">Last 7 days at a glance — copy it into WhatsApp, email or your standup.</p>
         <pre id="weeklyReport" class="weekly-report"></pre>
@@ -400,7 +430,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=15"></script>
+    <script src="src/app.js?v=16"></script>
       <div class="search-overlay" id="searchOverlay" hidden>
       <div class="search-box">
         <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />
