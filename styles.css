@@ -604,3 +604,5 @@ main.layout{padding-top:44px}
 .hero::-webkit-scrollbar{width:6px}
 .hero::-webkit-scrollbar-thumb{background:rgba(255,255,255,.45);border-radius:999px}
 .hero::-webkit-scrollbar-track{background:transparent}
+.hero{position:fixed;top:0;left:0;height:100vh;overflow-y:scroll}
+.hero .wrap{overflow:visible}
