@@ -8,7 +8,21 @@ import os
 import secrets
 import time
 
-SECRET = os.environ.get("BUGMARK_SECRET", "dev-secret-change-me")
+import logging
+
+_log = logging.getLogger("bugmark.auth")
+_env = os.environ.get("BUGMARK_ENV", "development").strip().lower()
+SECRET = os.environ.get("BUGMARK_SECRET", "").strip()
+if _env in ("prod", "production"):
+    if len(SECRET) < 32:
+        raise RuntimeError(
+            "BUGMARK_SECRET must be set to at least 32 characters in production")
+elif not SECRET:
+    # Dev only: ephemeral-per-process fallback would break tokens on restart,
+    # so keep a clearly-labelled dev value and warn loudly.
+    SECRET = "dev-secret-change-me"
+    _log.warning("BUGMARK_SECRET is not set; using insecure development secret. "
+                 "Set BUGMARK_SECRET (>=32 chars) and BUGMARK_ENV=production in prod.")
 
 
 def _b64(data: bytes) -> str:
