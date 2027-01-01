@@ -452,7 +452,48 @@
   $("demoBtn").addEventListener("click", () => signIn("lead@bugmark.app", "demo123"));
   document.querySelectorAll("[data-demo]").forEach((btn) =>
     btn.addEventListener("click", () => signIn(btn.dataset.demo, "demo123")));
+  // Guest reporter: shareable link, no login
+  const guestUrl = `${location.origin}${location.pathname}?guest=1#guest`;
+  $("guestLink").value = guestUrl;
+  $("copyGuestBtn").addEventListener("click", async () => {
+    await navigator.clipboard.writeText(guestUrl).catch(() => {});
+    toast("Guest link copied");
+  });
+  $("guestSubmitBtn").addEventListener("click", async () => {
+    const title = $("guestTitle").value.trim();
+    if (!title) { toast("Please describe what went wrong"); return; }
+    const priority = $("guestPriority").value;
+    const bug = BM.createBug({
+      title,
+      description: $("guestDesc").value.trim(),
+      severity: priority[0].toUpperCase() + priority.slice(1),
+      priority: { critical: "P0", high: "P1", medium: "P2", low: "P3" }[priority],
+      status: "Inbox",
+      reporter: $("guestName").value.trim() || "Guest",
+      project: "Guest reports",
+    });
+    bugs = [bug, ...bugs];
+    save(); renderAll();
+    const base = (localStorage.getItem("bugmark-api-url") || "").replace(/\/$/, "");
+    if (base) fetch(`${base}/api/bugs`, { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: bug.title, description: bug.description,
+        priority, reporter: bug.reporter }) }).catch(() => {});
+    $("guestTitle").value = ""; $("guestDesc").value = "";
+    toast("Report sent — thank you! It is in the triage inbox.");
+    showPage("board");
+  });
+  if (new URLSearchParams(location.search).has("guest")) {
+    $("loginOverlay").classList.add("hidden");
+  }
+  if (new URLSearchParams(location.search).has("demo") && !window.BugMarkUser) {
+    signIn("lead@bugmark.app", "demo123");
+  }
+
   applyUser();
+  if (new URLSearchParams(location.search).has("guest")) {
+    $("loginOverlay").classList.add("hidden");
+  }
 
   showPage(location.hash.slice(1) || "dashboard", false);
 })();

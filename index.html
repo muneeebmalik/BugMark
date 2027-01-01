@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=5" />
+    <link rel="stylesheet" href="styles.css?v=6" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
@@ -47,6 +47,7 @@
           <a href="#report" data-nav="report">➕ Report</a>
           <a href="#board" data-nav="board">📋 Board</a>
           <a href="#analytics" data-nav="analytics">📊 Analytics</a>
+          <a href="#guest" data-nav="guest">🔗 Guest link</a>
         </nav>
         <div class="side-user" id="sideUser"><span class="avatar">MA</span><span><strong>Muneeb Asif</strong><small>Product Lead</small></span></div>
         <div class="hero-pills" aria-hidden="true">
@@ -141,6 +142,28 @@
         <div class="board" id="boardEl"></div>
       </section>
 
+
+      <section class="card reveal page" id="guest" data-page="guest">
+        <h2>🔗 Report a bug — no login needed</h2>
+        <p class="note page-sub">Share this link with anyone. Their report lands in your triage inbox.</p>
+        <div class="api-box">
+          <strong>Your guest reporter link</strong>
+          <div class="rank-controls">
+            <input id="guestLink" type="text" readonly />
+            <button id="copyGuestBtn" type="button">Copy link</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label><span>Your name</span><input id="guestName" type="text" placeholder="e.g. Ahmed (customer)" /></label>
+          <label><span>Priority</span>
+            <select id="guestPriority"><option value="critical">Critical</option><option value="high">High</option><option value="medium" selected>Medium</option><option value="low">Low</option></select>
+          </label>
+        </div>
+        <label><span>What went wrong?</span><input id="guestTitle" type="text" placeholder="e.g. Payment button does nothing" /></label>
+        <label><span>Details</span><textarea id="guestDesc" rows="4" placeholder="Steps, page link, what you expected..."></textarea></label>
+        <div class="actions"><button id="guestSubmitBtn" type="button">📍 Send report</button></div>
+      </section>
+
       <section class="card reveal page" id="analytics" data-page="analytics">
         <h2>📊 Analytics</h2>
         <p class="note page-sub">Resolution performance and bug distribution.</p>
@@ -169,6 +192,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=4"></script>
+    <script src="src/app.js?v=5"></script>
   </body>
 </html>

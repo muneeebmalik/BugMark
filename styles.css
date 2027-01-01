@@ -290,3 +290,17 @@ canvas{max-height:320px}
 .demo-accounts button{background:#f6f7fb;color:#141433;border:1.5px solid #e3e1f5;text-align:left}
 .demo-accounts button:hover{border-color:#7c3aed;background:#faf9ff}
 .role-badge{background:#7c3aed;color:#fff;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:800}
+
+/* Dark mode polish */
+[data-theme="dark"] body{background:#0d0d2b;color:#eceaf7}
+[data-theme="dark"] .card{background:#17173d;border-color:rgba(255,255,255,.12);color:#eceaf7;box-shadow:none}
+[data-theme="dark"] .note,[data-theme="dark"] .page-sub{color:#a5a5c8}
+[data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] textarea{
+  background:#10102e;color:#eceaf7;border:1.5px solid rgba(255,255,255,.18)}
+[data-theme="dark"] .bug-row,[data-theme="dark"] .board-card,[data-theme="dark"] .recent-item{
+  background:#1d1d47;border-color:rgba(255,255,255,.1);color:#eceaf7}
+[data-theme="dark"] .board-col{background:#12122f;border-color:rgba(255,255,255,.1)}
+[data-theme="dark"] .stat b{color:#c4b5fd}
+[data-theme="dark"] .smart-panel{background:#241254;border-color:#4c2a9e;color:#eceaf7}
+[data-theme="dark"] table{color:#eceaf7}
+[data-theme="dark"] .footer{color:#8b8bb5}
