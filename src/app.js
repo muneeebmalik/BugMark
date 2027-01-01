@@ -869,11 +869,26 @@
   });
   $("dashReportBtn")?.addEventListener("click", () => showPage("report"));
 
+  const WORKSPACE_PROJECTS = {
+    "Mobile App": ["Android App","iOS App","Push Service","Offline Sync","App Analytics"],
+    "Web Platform": ["Customer Portal","Admin Dashboard","Landing Pages","SEO Tools","Web Analytics"],
+    "API & Backend": ["Auth Service","Payments API","Search Service","Notifications","File Storage"],
+    "Design System": ["UI Components","Icons Library","Brand Kit","Design Tokens","Prototypes"],
+    "E-commerce": ["Storefront","Cart & Checkout","Orders","Inventory","Seller Center"],
+  };
+  const TEAM = ["Ali Raza","Fatima Noor","Sara Khan","Hassan Tariq","Ahmed Khan","Ayesha Malik","Bilal Ahmed","Zainab Tariq","Usman Ghani","Hira Shahid","Omar Farooq","Maryam Aslam","Hamza Iqbal","Noor Fatima"];
   document.querySelectorAll("[data-ws]").forEach((btn) => btn.addEventListener("click", () => {
     const select = $("workspaceSelect");
     if (select) select.value = btn.dataset.ws;
     renderAll();
-    showPage("projects");
+    const wsName = btn.textContent.replace(/[0-9]/g,"").trim();
+    $("workspaceTitle").textContent = wsName + " — Projects";
+    $("workspaceProjects").innerHTML = (WORKSPACE_PROJECTS[wsName]||["Main Project"]).map((p,i)=>{
+      const team = TEAM.slice(i*2, i*2+3);
+      const done = 35 + i*13;
+      return `<article class="project-card"><h3>📁 ${p}</h3><p class="note">Team: ${team.join(", ")}</p><p class="note">Bugs reported: ${4+i*3} · Finished: ${done}%</p><div class="progress"><i style="width:${done}%"></i></div></article>`;
+    }).join("");
+    $("workspaceModal").classList.remove("hidden");
     const h=document.querySelector("#projects h2"); if(h) h.textContent="🗂️ Projects — "+btn.textContent.trim();
   }));
   const showInfo=(title,body)=>{$("infoTitle").textContent=title;$("infoBody").textContent=body;$("infoModal").classList.remove("hidden")};
