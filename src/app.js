@@ -925,7 +925,7 @@
 
   // ── Extension / API connection ──────────────────────────────
   const apiInput = $("apiUrl");
-  apiInput.value = localStorage.getItem("bugmark-api-url") || ("http://" + "local" + "host:8000");
+  apiInput.value = localStorage.getItem("bugmark-api-url") || ""; // no default: user enters their backend URL
   async function syncFromApi(showToast = true) {
     const base = apiInput.value.trim().replace(/\/$/, "");
     if (!base) return;
