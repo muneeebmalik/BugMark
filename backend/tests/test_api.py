@@ -173,3 +173,22 @@ def test_authz_and_validation_hardening():
     # email normalization: case-variant duplicate rejected
     assert client.post("/api/auth/register", json={
         "email": "TESTER@example.pk", "password": "secret123"}).status_code == 409
+
+
+def test_relational_ids_integrity_and_guest_honeypot():
+    made = client.post("/api/bugs", json={
+        "title": "Android crash", "project": "Android App"}).json()
+    assert made["workspace"] == "Mobile App"
+    assert made["workspaceId"] == "mobile-app"
+    assert made["projectId"] == "android-app"
+    assert made["trackingId"] == made["id"]
+    # known project in wrong workspace rejected
+    assert client.post("/api/bugs", json={
+        "title": "x", "project": "Android App",
+        "workspace": "E-commerce"}).status_code == 422
+    # honeypot: bot gets fake success, nothing stored
+    before = client.get("/api/stats", headers=auth()).json()["total"]
+    bot = client.post("/api/bugs", json={
+        "title": "spam", "website": "http://spam.example"})
+    assert bot.status_code == 201
+    assert client.get("/api/stats", headers=auth()).json()["total"] == before
