@@ -241,7 +241,7 @@
             <button type="button" data-move="${bug.id}|1" ${idx === BM.STATUSES.length - 1 ? "disabled" : ""}>→</button>
           </div></div>`).join("") || '<p class="empty">Empty</p>'}
       </div>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Create project</button></article>`;
+    }).join("");
     document.querySelectorAll("[data-move]").forEach((btn) =>
       btn.addEventListener("click", () => {
         const [id, delta] = btn.dataset.move.split("|");
