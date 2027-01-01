@@ -61,9 +61,21 @@
   EXTRA_TITLES.forEach((title,i)=>SAMPLES.push({id:"BUG-"+(110+i),title,description:"Reported by QA during regression testing.",project:PROJECTS[i%5],severity:["Critical","High","Medium","Low"][i%4],status:["Inbox","Open","In Progress","In Review","Resolved","Closed"][i%6],assignee:["Ali Raza","Fatima Noor","Sara Khan","Hassan Tariq"][i%4],reporter:"Fatima Noor",dueDate:new Date(Date.now()+(i-5)*86400000).toISOString().slice(0,10)}));
   SAMPLES.forEach((b,i)=>{SAMPLES[i]=BM.createBug(b)});
 
-  let bugs = [];
-  try { bugs = JSON.parse(localStorage.getItem("bugmark-bugs") || "null") || SAMPLES; }
-  catch { bugs = SAMPLES; }
+  // Versioned store (v2): {version, savedAt, bugs}. Migrates the legacy
+  // unversioned "bugmark-bugs" array on first load; unknown future versions
+  // fall back to samples instead of breaking silently.
+  const STORE_KEY = "bugmark-store";
+  const STORE_VERSION = 2;
+  function loadBugs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (raw && raw.version === STORE_VERSION && Array.isArray(raw.bugs)) return raw.bugs;
+      const legacy = JSON.parse(localStorage.getItem("bugmark-bugs") || "null");
+      if (Array.isArray(legacy)) return legacy; // migrated on first save()
+    } catch { /* corrupted storage -> samples */ }
+    return SAMPLES;
+  }
+  let bugs = loadBugs().map((b) => BM.createBug(b));
   let selectedId = null;
   let toastTimer = null;
 
@@ -74,15 +86,43 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
-  function save() { localStorage.setItem("bugmark-bugs", JSON.stringify(bugs)); }
+  function save() {
+    const payload = JSON.stringify({ version: STORE_VERSION, savedAt: new Date().toISOString(), bugs });
+    try {
+      localStorage.setItem(STORE_KEY, payload);
+      localStorage.removeItem("bugmark-bugs"); // legacy key, migrated
+      return true;
+    } catch {
+      // Quota (screenshots/video data URLs): retry without heavy media so
+      // the bug records themselves are never silently lost.
+      try {
+        const light = bugs.map((b) => ({ ...b, screenshot: null, videoDataUrl: null }));
+        localStorage.setItem(STORE_KEY, JSON.stringify(
+          { version: STORE_VERSION, savedAt: new Date().toISOString(), bugs: light }));
+        toast("Storage full — saved without screenshots. Export CSV to back up.");
+        return true;
+      } catch {
+        toast("Storage full — changes could not be saved. Export CSV to back up.");
+        return false;
+      }
+    }
+  }
   const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch { return d; } };
-  const lsSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const lsSet = (k, v) => {
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+    catch { toast("Storage full — could not save."); return false; }
+  };
   let selectedWorkspace = null;
   let heatMode = "created";
   const dueOf = (b) => b.dueDate ? new Date(b.dueDate + "T12:00:00")
     : new Date(new Date(b.createdAt).getTime() + (BM.SLA_HOURS[b.severity] || 168) * 36e5);
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // Only allow image data URLs / https for <img src> (guest + extension input
+  // is untrusted; a crafted value must not break out of the attribute).
+  const safeImgSrc = (v) => (typeof v === "string" &&
+    (v.startsWith("data:image/") || v.startsWith("https://"))) ? esc(v) : "";
+  const sevClass = (v) => BM.SEVERITIES.includes(v) ? v : "Medium";
 
   function drawVertical(el, items) {
     if (!el) return;
@@ -119,7 +159,7 @@
   window.addEventListener("hashchange", () => showPage(location.hash.slice(1), false));
 
   function badge(bug) {
-    return `<span class="badge ${bug.severity}">${bug.severity}</span>`;
+    return `<span class="badge ${sevClass(bug.severity)}">${esc(bug.severity)}</span>`;
   }
 
   function renderDashboard() {
@@ -130,9 +170,9 @@
     $("statOverdue").textContent = s.overdue;
     const urgent = BM.filterBugs(bugs.filter(BM.isOpen), {}).slice(0, 5);
     $("urgentList").innerHTML = urgent.length ? urgent.map((bug) => `
-      <div class="urgent-item" data-open="${bug.id}">
+      <div class="urgent-item" data-open="${esc(bug.id)}">
         ${badge(bug)}
-        <span><strong>${esc(bug.title)}</strong><br><small>${bug.id} · ${esc(bug.project)} · ${esc(bug.assignee)}${BM.isOverdue(bug) ? ' · <b style="color:#b3261e">SLA overdue</b>' : ""}</small></span>
+        <span><strong>${esc(bug.title)}</strong><br><small>${esc(bug.id)} · ${esc(bug.project)} · ${esc(bug.assignee)}${BM.isOverdue(bug) ? ' · <b style="color:#b3261e">SLA overdue</b>' : ""}</small></span>
         <span class="score-pill ${BM.urgencyScore(bug) >= 75 ? "weak" : ""}">${BM.urgencyScore(bug)}</span>
       </div>`).join("") : `<p class="empty">No open bugs. 🎉</p>`;
     drawBars($("assigneeChart"),
@@ -154,11 +194,11 @@
       sort: $("bugSort").value,
     });
     $("bugBody").innerHTML = visible.length ? visible.map((bug) => `
-      <tr data-bug="${bug.id}">
-        <td><strong>${bug.id}</strong></td>
-        <td>${esc(bug.title)}<br><small class="empty">${esc(bug.project)} · ${bug.priority}${BM.isOverdue(bug) ? ' · <span class="badge overdue">OVERDUE</span>' : ""}</small></td>
+      <tr data-bug="${esc(bug.id)}">
+        <td><strong>${esc(bug.id)}</strong></td>
+        <td>${esc(bug.title)}<br><small class="empty">${esc(bug.project)} · ${esc(bug.priority)}${BM.isOverdue(bug) ? ' · <span class="badge overdue">OVERDUE</span>' : ""}</small></td>
         <td>${badge(bug)}</td>
-        <td><span class="badge status">${bug.status}</span></td>
+        <td><span class="badge status">${esc(bug.status)}</span></td>
         <td>${esc(bug.assignee)}</td>
         <td><span class="score-pill ${BM.urgencyScore(bug) >= 75 ? "weak" : BM.urgencyScore(bug) === 0 ? "strong" : ""}">${BM.urgencyScore(bug)}</span></td>
       </tr>`).join("")
@@ -174,37 +214,37 @@
     const dupes = BM.findDuplicates(bug, bugs);
     $("bugDetail").innerHTML = `
       <div class="detail-card">
-        <h3>${bug.id}: ${esc(bug.title)}</h3>
+        <h3>${esc(bug.id)}: ${esc(bug.title)}</h3>
         <div class="detail-meta">
-          ${badge(bug)}<span class="badge status">${bug.status}</span>
-          <span class="chip">${bug.priority}</span><span class="chip">${esc(bug.project)}</span>
+          ${badge(bug)}<span class="badge status">${esc(bug.status)}</span>
+          <span class="chip">${esc(bug.priority)}</span><span class="chip">${esc(bug.project)}</span>
           <span class="chip">👤 ${esc(bug.assignee)}</span>
           <span class="chip">Urgency ${BM.urgencyScore(bug)}</span>
           ${BM.isOverdue(bug) ? '<span class="badge overdue">SLA OVERDUE</span>' : ""}
         </div>
         <p>${esc(bug.description) || "<span class='empty'>No description.</span>"}</p>
-        ${bug.screenshot ? `<img class="bug-shot" src="${bug.screenshot}" alt="Annotated screenshot for ${bug.id}" />` : ""}
+        ${bug.screenshot ? `<img class="bug-shot" src="${safeImgSrc(bug.screenshot)}" alt="Annotated screenshot" />` : ""}
         ${bug.pageUrl ? `<p class="note">🌐 ${esc(bug.pageUrl)}${bug.environment ? ` · ${esc(bug.environment.userAgent || "")} · ${esc(bug.environment.screen || "")}` : ""}</p>` : ""}
         ${(() => { const hints = BM.rootCauseHints(bug); const sev = BM.suggestSeverity(bug);
           const who = BM.suggestAssignee(bug, bugs);
           return `<div class="smart-panel"><strong>🤖 Smart triage</strong>
-            <p>Suggested severity: <b>${sev}</b>${sev !== bug.severity ? ` (currently ${bug.severity})` : ""}
+            <p>Suggested severity: <b>${esc(sev)}</b>${sev !== bug.severity ? ` (currently ${esc(bug.severity)})` : ""}
             ${who ? ` · Suggested assignee: <b>${esc(who)}</b>` : ""}</p>
             ${hints.map((h) => `<p>💡 ${esc(h)}</p>`).join("")}</div>`; })()}
         ${(bug.networkLogs || []).length ? `<h3>Network logs</h3><div class="table-wrap"><table>
           <thead><tr><th>Method</th><th>URL</th><th>Status</th></tr></thead><tbody>
           ${bug.networkLogs.map((l) => `<tr><td>${esc(l.method)}</td><td>${esc(l.url)}</td>
-            <td><span class="badge ${l.statusCode >= 500 ? "Critical" : l.statusCode >= 400 ? "High" : "Low"}">${l.statusCode}</span></td></tr>`).join("")}
+            <td><span class="badge ${l.statusCode >= 500 ? "Critical" : l.statusCode >= 400 ? "High" : "Low"}">${esc(l.statusCode)}</span></td></tr>`).join("")}
           </tbody></table></div>` : ""}
         ${(bug.consoleLogs || []).length ? `<h3>Console</h3>
           ${bug.consoleLogs.map((c) => `<div class="comment"><strong>${esc(c.level)}</strong><br><code>${esc(c.message)}</code></div>`).join("")}` : ""}
         ${bug.steps ? `<p><strong>Steps:</strong><br>${esc(bug.steps).replace(/\n/g, "<br>")}</p>` : ""}
         <p class="note">Reported by ${esc(bug.reporter)} · ${new Date(bug.createdAt).toLocaleString()}
           ${bug.tags.length ? "· " + bug.tags.map((t) => `#${esc(t)}`).join(" ") : ""}</p>
-        ${dupes.length ? `<div class="dupe-warn">🔁 Possible duplicates: ${dupes.map((d) => `${d.bug.id} (${d.score}% similar)`).join(", ")}</div>` : ""}
+        ${dupes.length ? `<div class="dupe-warn">🔁 Possible duplicates: ${dupes.map((d) => `${esc(d.bug.id)} (${d.score}% similar)`).join(", ")}</div>` : ""}
         <h3>Change status</h3>
         <div class="actions" style="margin-top:6px">
-          ${BM.STATUSES.map((s) => `<button type="button" class="ghost" data-status="${s}" ${s === bug.status ? "disabled" : ""}>${s}</button>`).join("")}
+          ${BM.STATUSES.map((s) => `<button type="button" class="ghost" data-status="${esc(s)}" ${s === bug.status ? "disabled" : ""}>${esc(s)}</button>`).join("")}
           ${["Project Lead","Admin"].includes(window.BugMarkUser?.role) ? '<button type="button" class="ghost danger" id="deleteBugBtn">🗑️ Delete</button>' : ""}
         </div>
         <h3>Comments (${bug.comments.length})</h3>
@@ -216,12 +256,12 @@
       btn.addEventListener("click", () => {
         bugs = bugs.map((b) => (b.id === bug.id ? BM.transition(b, btn.dataset.status) : b));
         save(); renderAll();
-        toast(`${bug.id} → ${btn.dataset.status}`);
+        toast(`${esc(bug.id)} → ${btn.dataset.status}`);
       }));
     $("deleteBugBtn")?.addEventListener("click", () => {
       bugs = bugs.filter((b) => b.id !== bug.id);
       selectedId = null; save(); renderAll();
-      toast(`${bug.id} deleted`);
+      toast(`${esc(bug.id)} deleted`);
     });
     $("addCommentBtn").addEventListener("click", () => {
       const text = $("commentText").value.trim();
@@ -237,14 +277,14 @@
     $("boardEl").innerHTML = BM.STATUSES.map((status) => {
       const col = bugs.filter((b) => b.status === status);
       const idx = BM.STATUSES.indexOf(status);
-      return `<div class="board-col"><h4>${status}<span>${col.length}</span></h4>
+      return `<div class="board-col"><h4>${esc(status)}<span>${col.length}</span></h4>
         ${col.map((bug) => `<div class="bug-card">
-          <small>${bug.id} · ${esc(bug.project)}</small>
+          <small>${esc(bug.id)} · ${esc(bug.project)}</small>
           <strong>${esc(bug.title)}</strong>
-          <small>${badge(bug)} ${bug.priority} · ${esc(bug.assignee)}</small>
+          <small>${badge(bug)} ${esc(bug.priority)} · ${esc(bug.assignee)}</small>
           <div class="move">
-            <button type="button" data-move="${bug.id}|-1" ${idx === 0 ? "disabled" : ""}>←</button>
-            <button type="button" data-move="${bug.id}|1" ${idx === BM.STATUSES.length - 1 ? "disabled" : ""}>→</button>
+            <button type="button" data-move="${esc(bug.id)}|-1" ${idx === 0 ? "disabled" : ""}>←</button>
+            <button type="button" data-move="${esc(bug.id)}|1" ${idx === BM.STATUSES.length - 1 ? "disabled" : ""}>→</button>
           </div></div>`).join("") || '<p class="empty">Empty</p>'}
       </div>`;
     }).join("");
@@ -267,8 +307,18 @@
     $("statProjects").textContent = Object.keys(s.byProject).length;
     drawVertical($("statusChart"), Object.entries(s.byStatus).map(([label, value]) => ({ label, value })));
     const totalB = Math.max(bugs.length,1);
-    const donut = $("donutChart"); if (donut) { donut.style.background = `conic-gradient(#7c3aed 0 40%, #a78bfa 40% 62%, #22c55e 62% 82%, #e9d5ff 82% 94%, #f87171 94% 100%)`; donut.innerHTML = `<span><strong>${totalB}</strong><small>Total Bugs</small></span>`; }
-    const legend = $("statusLegend"); if (legend) legend.innerHTML = Object.entries(s.byStatus).map(([k,v])=>`<p class="legend-row"><i class="legend-dot"></i>${k}<b>${v}</b><span>${Math.round(v/totalB*100)}%</span></p>`).join("");
+    const donut = $("donutChart");
+    if (donut) {
+      const statusColors = { Inbox: "#f87171", Open: "#7c3aed", "In Progress": "#a78bfa", "In Review": "#e0a83c", Resolved: "#22c55e", Closed: "#94a3b8" };
+      let acc = 0;
+      const stops = Object.entries(s.byStatus).filter(([, v]) => v > 0).map(([k, v]) => {
+        const from = acc; acc += v / totalB * 100;
+        return `${statusColors[k] || "#c4b5fd"} ${from}% ${acc}%`;
+      });
+      donut.style.background = stops.length ? `conic-gradient(${stops.join(", ")})` : "#e9d5ff";
+      donut.innerHTML = `<span><strong>${bugs.length}</strong><small>Total Bugs</small></span>`;
+    }
+    const legend = $("statusLegend"); if (legend) legend.innerHTML = Object.entries(s.byStatus).map(([k,v])=>`<p class="legend-row"><i class="legend-dot"></i>${esc(k)}<b>${v}</b><span>${Math.round(v/totalB*100)}%</span></p>`).join("");
     const sevColors = { Critical: "#b3261e", High: "#e65100", Medium: "#e0a83c", Low: "#0e9f8a" };
     drawVertical($("severityChart2"), Object.entries(s.byProject).map(([label,value])=>({label,value})));
     drawVertical($("severityChart"), Object.entries(s.bySeverity)
@@ -294,7 +344,7 @@
       "",
       "Most urgent:",
       ...bugs.filter((b) => !["Resolved", "Closed"].includes(b.status)).sort((x, y) => BM.urgencyScore(y) - BM.urgencyScore(x))
-        .slice(0, 3).map((b) => `- ${b.id} ${b.title} [${b.severity}, ${b.status}, ${b.assignee || "Unassigned"}]`),
+        .slice(0, 3).map((b) => `- ${esc(b.id)} ${esc(b.title)} [${esc(b.severity)}, ${esc(b.status)}, ${esc(b.assignee || "Unassigned")}]`),
     ];
     el.textContent = lines.join("\n");
   }
@@ -328,7 +378,7 @@
     let hash = 0;
     for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) % colors.length;
     const initials = name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-    return `<span class="avatar mini" style="background:${colors[hash]}">${initials}</span>`;
+    return `<span class="avatar mini" style="background:${colors[hash]}">${esc(initials)}</span>`;
   }
   function visibleBugs() {
     const ws = $("workspaceSelect")?.value || "all";
@@ -367,7 +417,7 @@
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         const name = btn.dataset.deleteProject;
-        if (!confirm(`Delete project "${name}"? It will stay deleted after refresh.`)) return;
+        if (!confirm(`Delete project "${esc(name)}"? It will stay deleted after refresh.`)) return;
         lsSet("bugmark-deleted-projects", [...new Set([...lsGet("bugmark-deleted-projects", []), name])]);
         lsSet("bugmark-projects", lsGet("bugmark-projects", []).filter((p) => p.name !== name));
         renderProjects(); toast("Project deleted: " + name);
@@ -390,7 +440,7 @@
       <p><strong>Team members</strong></p>
       <p class="note">${Object.entries(byPerson).map(([n, c]) => `${esc(n)} — ${c} bugs`).join("<br>") || "No team yet"}</p>
       <p><strong>Recent bugs</strong></p>
-      <p class="note">${items.slice(0, 6).map((b) => `${b.id} ${esc(b.title)} · ${b.severity} · ${b.status}`).join("<br>") || "No bugs reported yet"}</p>
+      <p class="note">${items.slice(0, 6).map((b) => `${esc(b.id)} ${esc(b.title)} · ${esc(b.severity)} · ${esc(b.status)}`).join("<br>") || "No bugs reported yet"}</p>
       <button type="button" class="btn" id="detailViewBugs">View bugs</button>
       <button type="button" class="btn ghost" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Close</button>
     </article>`;
@@ -411,8 +461,8 @@
     $("memberList").innerHTML = MEMBERS.map((member) => {
       const assigned = bugs.filter((b) => b.assignee === member.name && BM.isOpen(b));
       return `<div class="member-row">${avatarFor(member.name)}
-        <span><strong>${member.name}</strong><small>${member.email}</small></span>
-        <span class="role-badge">${member.role}</span>
+        <span><strong>${esc(member.name)}</strong><small>${esc(member.email)}</small></span>
+        <span class="role-badge">${esc(member.role)}</span>
         <b>${assigned.length} open</b></div>`;
     }).join("");
   }
@@ -441,24 +491,31 @@
     $("capacityList").innerHTML = devs.map((m) => {
       const load = open.filter((b) => b.assignee === m.name).reduce((sum, b) => sum + pointsFor(b), 0);
       const pct = Math.min(100, load / 20 * 100);
-      return `<div class="bar-row"><span class="bar-label">${avatarFor(m.name)} ${m.name}</span>
+      return `<div class="bar-row"><span class="bar-label">${avatarFor(m.name)} ${esc(m.name)}</span>
         <span class="bar-track"><span class="bar-fill" style="width:${pct}%;background:${pct > 80 ? "#b3261e" : "#7c3aed"}"></span></span>
         <strong class="bar-value">${load} pts</strong></div>`;
     }).join("");
+    const vel = $("velocityValue"); if (vel) vel.textContent = donePoints;
+    const velNote = $("velocityNote");
+    if (velNote) velNote.textContent = `story points done of ${totalPoints} total`;
     $("sprintBacklog").innerHTML = open
       .sort((x, y) => BM.urgencyScore(y) - BM.urgencyScore(x)).slice(0, 6)
-      .map((b) => `<div class="member-row"><span class="drag-handle">⠿</span><span class="badge ${b.severity}">${b.severity}</span>
-        <span><strong>${esc(b.title)}</strong><small>${b.id} · ${esc(b.project)} · ${b.status}</small></span>
+      .map((b) => `<div class="member-row"><span class="drag-handle">⠿</span><span class="badge ${esc(b.severity)}">${esc(b.severity)}</span>
+        <span><strong>${esc(b.title)}</strong><small>${esc(b.id)} · ${esc(b.project)} · ${esc(b.status)}</small></span>
         ${b.assignee ? avatarFor(b.assignee) : ""}<b>${pointsFor(b)} pts</b></div>`).join("");
   }
   function renderActivity() {
-    const events = bugs.slice(0, 8).map((b, i) => ({
-      who: b.reporter || "Guest", what: i % 3 === 0 ? "reported" : i % 3 === 1 ? "moved to " + b.status : "commented on",
-      bug: b, when: `${i + 1}h ago`,
-    }));
+    const rel = (isoDate) => {
+      const h = Math.max(0, Math.round((Date.now() - new Date(isoDate)) / 36e5));
+      return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
+    };
+    const events = [...bugs].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .slice(0, 8).map((b) => ({
+        who: b.reporter || "Guest", what: "reported", bug: b, when: rel(b.createdAt),
+      }));
     $("activityFeed").innerHTML = events.map((e) => `
       <div class="timeline-item">${avatarFor(e.who)}
-        <span><strong>${esc(e.who)}</strong> ${e.what} <b>${e.bug.id}</b> ${esc(e.bug.title)}
+        <span><strong>${esc(e.who)}</strong> ${esc(e.what)} <b>${esc(e.bug.id)}</b> ${esc(e.bug.title)}
         <small>${e.when} · ${esc(e.bug.project)}</small></span></div>`).join("");
   }
   function renderSla() {
@@ -471,15 +528,15 @@
       <div class="stat"><b>Ali Raza</b><span>On-call</span></div>`;
     $("slaList").innerHTML = open
       .sort((x, y) => BM.urgencyScore(y) - BM.urgencyScore(x)).slice(0, 6)
-      .map((b) => `<div class="member-row"><span class="badge ${b.severity}">${b.severity}</span>
-        <span><strong>${esc(b.title)}</strong><small>${b.id} · ${b.assignee || "Unassigned"}</small></span>
+      .map((b) => `<div class="member-row"><span class="badge ${esc(b.severity)}">${esc(b.severity)}</span>
+        <span><strong>${esc(b.title)}</strong><small>${esc(b.id)} · ${esc(b.assignee || "Unassigned")}</small></span>
         <b style="color:${BM.isOverdue(b) ? "#b3261e" : "#0b6e5d"}">${BM.isOverdue(b) ? "⏰ Breached" : "✓ On track"}</b></div>`).join("");
     const hours = { Critical: 24, High: 72, Medium: 168, Low: 336 };
     $("slaHeatmap").innerHTML = open.slice(0, 12).map((b) => {
       const ageH = (Date.now() - new Date(b.createdAt).getTime()) / 3600000;
       const left = Math.round(hours[b.severity] - ageH);
       const risk = BM.isOverdue(b) ? "hot" : left < hours[b.severity] * 0.25 ? "warm" : "cool";
-      return `<div class="heat-cell ${risk}" title="${esc(b.title)}"><b>${b.id}</b><small>${left < 0 ? Math.abs(left) + "h over" : left + "h left"}</small></div>`;
+      return `<div class="heat-cell ${risk}" title="${esc(b.title)}"><b>${esc(b.id)}</b><small>${left < 0 ? Math.abs(left) + "h over" : left + "h left"}</small></div>`;
     }).join("");
   }
   function renderIntegrations() {
@@ -492,8 +549,8 @@
       ["✉️ Email", "Daily digest", true],
     ];
     $("integrationGrid").innerHTML = tools.map(([name, desc, on]) => `
-      <article class="project-card" data-connected="${on}"><h3>${name}</h3><p>${desc}</p>
-      <button type="button" class="${on ? "" : "ghost"}" data-integration="${name}">${on ? "✓ Connected" : "Connect"}</button>
+      <article class="project-card" data-connected="${on}"><h3>${esc(name)}</h3><p>${desc}</p>
+      <button type="button" class="${on ? "" : "ghost"}" data-integration="${esc(name)}">${on ? "✓ Connected" : "Connect"}</button>
       <small class="demo-note">Demo button — shows Connected for preview, not actually connected. Connect your account to enable.</small></article>`).join("");
     $("integrationGrid").querySelectorAll("[data-integration]").forEach((btn) =>
       btn.addEventListener("click", () => {
@@ -514,8 +571,10 @@
     const open = bugs.filter(BM.isOpen);
     const critical = open.filter((b) => b.severity === "Critical").length;
     const readiness = Math.max(0, 100 - critical * 18 - open.filter((b) => BM.isOverdue(b)).length * 10);
+    const triageHits = bugs.filter((b) => BM.suggestSeverity(b) === b.severity).length;
+    const triageMatch = bugs.length ? Math.round(triageHits / bugs.length * 100) : 0;
     $("insightStats").innerHTML = `
-      <div class="stat"><b>94.7%</b><span>Auto-triage accuracy</span><em class="trend up">↗ 2.1% this month</em></div>
+      <div class="stat"><b>${triageMatch}%</b><span>Severity suggestion match</span><em class="trend">${triageHits}/${bugs.length} bugs</em></div>
       <div class="stat"><b>${readiness}%</b><span>Release readiness</span></div>
       <div class="stat"><b>${critical}</b><span>Critical open</span></div>
       <div class="stat"><b>${open.length}</b><span>Open bugs</span></div>
@@ -535,7 +594,7 @@
     }
     $("duplicateList").innerHTML = clusters.length
       ? clusters.slice(0, 4).map(([a, b]) =>
-        `<div class="member-row"><span>🧬</span><span><strong>${a.id} ↔ ${b.id}</strong><small>${esc(a.title)} / ${esc(b.title)}</small></span><b>${BM.similarity(a, b)}%</b></div>`).join("")
+        `<div class="member-row"><span>🧬</span><span><strong>${esc(a.id)} ↔ ${esc(b.id)}</strong><small>${esc(a.title)} / ${esc(b.title)}</small></span><b>${BM.similarity(a, b)}%</b></div>`).join("")
       : '<p class="empty">No likely duplicates right now. 🎉</p>';
     const top = Object.entries(byProject).sort((a, b) => b[1] - a[1])[0];
     $("aiSummary").textContent =
@@ -597,7 +656,7 @@
     if($("deadlineCount")) $("deadlineCount").textContent =
       `${thisWeek} deadline${thisWeek === 1 ? "" : "s"} in the next 7 days`;
     if($("deadlineList")) $("deadlineList").innerHTML = upcoming.slice(0,5).map(({b, due})=>
-      `<div class="member-row"><span class="badge ${b.severity}">${b.severity}</span><span><strong>${esc(b.title)}</strong><small>${b.id} · ${esc(b.assignee||"Unassigned")} · due ${due.toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"})}</small></span></div>`).join("");
+      `<div class="member-row"><span class="badge ${esc(b.severity)}">${esc(b.severity)}</span><span><strong>${esc(b.title)}</strong><small>${esc(b.id)} · ${esc(b.assignee||"Unassigned")} · due ${due.toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"})}</small></span></div>`).join("");
   }
   function renderWorkload() {
     const devs = MEMBERS.slice(0,5);
@@ -606,9 +665,9 @@
       const open = mine.filter(b=>b.status==="Open"||b.status==="Inbox").length;
       const prog = mine.filter(b=>b.status==="In Progress"||b.status==="In Review").length;
       const done = mine.filter(b=>!BM.isOpen(b)).length;
-      const total = 4;
+      const total = Math.max(mine.length, 1);
       return `<div class="workload-row">${avatarFor(m.name)}
-        <span class="workload-name"><strong>${m.name}</strong><small>${m.role}</small></span>
+        <span class="workload-name"><strong>${esc(m.name)}</strong><small>${esc(m.role)}</small></span>
         <span class="workload-bar"><i style="width:${open/total*100}%;background:#6d28d9"></i><i style="width:${prog/total*100}%;background:#c4b5fd"></i><i style="width:${done/total*100}%;background:#6ee7a8"></i></span>
         <b>${mine.length} bugs</b></div>`;
     }).join("");
@@ -620,6 +679,19 @@
       <div class="stat"><b>${bugs.filter(BM.isOpen).length}</b><span>Open</span></div>
       <div class="stat"><b>${bugs.filter(b=>!BM.isOpen(b)).length}</b><span>Resolved</span></div>
       <div class="stat"><b>${bugs.filter(b=>BM.isOverdue(b)&&BM.isOpen(b)).length}</b><span>SLA overdue</span></div>`;
+    // Trend: real daily new vs resolved counts, last 30 days.
+    const dayKey = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+    const series = (pick) => Array.from({ length: 30 }, (_, i) => {
+      const day = dayKey(Date.now() - (29 - i) * DAY);
+      return bugs.filter((b) => pick(b) && dayKey(pick(b)) === day).length;
+    });
+    const toPath = (values, max) => values.map((v, i) =>
+      `${i ? "L" : "M"}${(i / 29 * 600).toFixed(1)},${(200 - v / max * 170).toFixed(1)}`).join(" ");
+    const newSeries = series((b) => b.createdAt);
+    const resSeries = series((b) => b.resolvedAt);
+    const trendMax = Math.max(...newSeries, ...resSeries, 1);
+    if ($("trendNewPath")) $("trendNewPath").setAttribute("d", toPath(newSeries, trendMax));
+    if ($("trendResolvedPath")) $("trendResolvedPath").setAttribute("d", toPath(resSeries, trendMax));
     const weekly = $("weeklyReport");
     if(weekly && $("reportsWeekly")) $("reportsWeekly").textContent = weekly.textContent;
   }
@@ -631,17 +703,28 @@
     $("funnelList").innerHTML = stages.map((stage,i)=>{
       const count = bugs.filter(b=>b.status===stage).length;
       const width = Math.max(18, count / max * 100);
-      return `<div class="funnel-row"><span>${stage}</span>
+      return `<div class="funnel-row"><span>${esc(stage)}</span>
         <span class="funnel-bar" style="width:${Math.max(28,width)}%">${count}</span></div>`;
     }).join("");
     if($("analyticsHeatmap")) $("analyticsHeatmap").innerHTML = $("activityHeatmap")?.innerHTML || "";
-    if($("reportTrend")) $("reportTrend").innerHTML = [4,6,5,8,7,9,6].map((v,i)=>
-      `<span class="trend-col"><i style="height:${v*11}px"></i><small>${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i]}</small></span>`).join("");
+    if ($("reportTrend")) {
+      const days = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (6 - i));
+        return d;
+      });
+      const counts = days.map((d) => bugs.filter((b) => {
+        const c = new Date(b.createdAt); c.setHours(0, 0, 0, 0);
+        return c.getTime() === d.getTime();
+      }).length);
+      const maxC = Math.max(...counts, 1);
+      $("reportTrend").innerHTML = counts.map((v, i) =>
+        `<span class="trend-col" title="${days[i].toLocaleDateString([], { day: "numeric", month: "short" })}: ${v} new"><i style="height:${Math.max(4, v / maxC * 88)}px"></i><small>${days[i].toLocaleDateString([], { weekday: "short" })}</small><b>${v}</b></span>`).join("");
+    }
     if($("reportSeverity")) $("reportSeverity").innerHTML = ["Critical","High","Medium","Low"].map(sev=>{
       const total = bugs.filter(b=>b.severity===sev).length;
       const done = bugs.filter(b=>b.severity===sev && !BM.isOpen(b)).length;
       const pct = total ? Math.round(done/total*100) : 0;
-      return `<div class="bar-row"><span class="bar-label">${sev}</span>
+      return `<div class="bar-row"><span class="bar-label">${esc(sev)}</span>
         <span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span>
         <strong class="bar-value">${pct}%</strong></div>`;
     }).join("");
@@ -671,9 +754,9 @@
 
   // Filters
   $("filterStatus").innerHTML = `<option value="">All statuses</option>` +
-    BM.STATUSES.map((s) => `<option>${s}</option>`).join("");
+    BM.STATUSES.map((s) => `<option>${esc(s)}</option>`).join("");
   $("filterSeverity").innerHTML = `<option value="">All severities</option>` +
-    BM.SEVERITIES.map((s) => `<option>${s}</option>`).join("");
+    BM.SEVERITIES.map((s) => `<option>${esc(s)}</option>`).join("");
   ["bugSearch", "filterStatus", "filterSeverity", "filterProject", "bugSort"].forEach((id) =>
     $(id).addEventListener("input", renderBugs));
 
@@ -683,7 +766,7 @@
     if (title.length < 8) { $("dupeWarning").innerHTML = ""; return; }
     const dupes = BM.findDuplicates({ id: "new", title, description: $("bugDesc").value }, bugs);
     $("dupeWarning").innerHTML = dupes.length
-      ? `<div class="dupe-warn">⚠️ Possible duplicate of ${dupes.map((d) => `<strong>${d.bug.id}</strong> "${esc(d.bug.title)}" (${d.score}% similar)`).join(", ")}. Check before submitting.</div>`
+      ? `<div class="dupe-warn">⚠️ Possible duplicate of ${dupes.map((d) => `<strong>${esc(d.bug.id)}</strong> "${esc(d.bug.title)}" (${d.score}% similar)`).join(", ")}. Check before submitting.</div>`
       : "";
   };
   $("bugTitle").addEventListener("input", checkDupes);
@@ -707,7 +790,7 @@
     save();
     ["bugTitle", "bugDesc", "bugSteps", "bugTags"].forEach((id) => { $(id).value = ""; });
     $("dupeWarning").innerHTML = "";
-    toast(`Bug reported: ${bug.id}`);
+    toast(`Bug reported: ${esc(bug.id)}`);
     showPage("bugs");
   });
 
@@ -773,7 +856,9 @@
     if (!base) return;
     localStorage.setItem("bugmark-api-url", base);
     try {
-      const res = await fetch(`${base}/api/bugs`);
+      const token = localStorage.getItem("bugmark-api-token") || "";
+      const res = await fetch(`${base}/api/bugs`,
+        token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
       if (!res.ok) throw new Error(String(res.status));
       const remote = await res.json();
       const known = new Set(bugs.map((b) => b.id));
@@ -786,14 +871,17 @@
       if (showToast) toast(fresh.length ? `${fresh.length} new report(s) synced` : "Dashboard is up to date");
     } catch {
       $("apiStatus").textContent =
-        "⚪ Extension offline — reports queue safely and sync when the API is reachable.";
+        "⚪ Extension offline — reports queue safely and sync when the API is reachable (login token required for sync).";
       if (showToast) toast("API not reachable yet");
     }
   }
   $("connectApiBtn").addEventListener("click", () => syncFromApi(true));
   syncFromApi(false);
 
-  // ── Login & roles ───────────────────────────────────────────
+  // ── Login & roles (DEMO ONLY) ───────────────────────────────
+  // These accounts exist so the static GitHub Pages demo is explorable.
+  // They are NOT security: real auth is the backend JWT API
+  // (/api/auth/*, required for API reads/writes/deletes).
   const DEMO_USERS = {
     "lead@bugmark.app": { name: "Muneeb Asif", role: "Project Lead" },
     "dev@bugmark.app": { name: "Ali Raza", role: "Developer" },
@@ -805,8 +893,8 @@
     const user = window.BugMarkUser;
     $("loginOverlay").classList.toggle("hidden", Boolean(user));
     if (user) {
-      $("sideUser").innerHTML = `<span class="avatar">${user.name.split(" ").map((w) => w[0]).join("")}</span>
-        <span><strong>${user.name}</strong><small><span class="role-badge">${user.role}</span>
+      $("sideUser").innerHTML = `<span class="avatar">${esc(user.name.split(" ").map((w) => w[0]).join(""))}</span>
+        <span><strong>${esc(user.name)}</strong><small><span class="role-badge">${esc(user.role)}</span>
         <a href="#" id="logoutLink" style="color:#c4b5fd">Log out</a></small></span>`;
       $("logoutLink").addEventListener("click", (e) => {
         e.preventDefault();
@@ -828,7 +916,7 @@
     window.BugMarkUser = { email, ...user };
     localStorage.setItem("bugmark-user", JSON.stringify(window.BugMarkUser));
     applyUser();
-    toast(`Welcome, ${user.name} (${user.role})`);
+    toast(`Welcome, ${esc(user.name)} (${esc(user.role)})`);
   }
   $("loginBtn").addEventListener("click", () =>
     signIn($("loginEmail").value, $("loginPassword").value));
@@ -904,10 +992,10 @@
   function renderSearch(query) {
     const q = query.toLowerCase();
     const pages = PAGES.filter((p) => p.includes(q));
-    const hits = bugs.filter((b) => `${b.id} ${b.title} ${b.project}`.toLowerCase().includes(q)).slice(0, 6);
+    const hits = bugs.filter((b) => `${esc(b.id)} ${esc(b.title)} ${b.project}`.toLowerCase().includes(q)).slice(0, 6);
     $("searchResults").innerHTML =
-      pages.map((p) => `<button type="button" data-goto="${p}">📄 ${p}</button>`).join("") +
-      hits.map((b) => `<button type="button" data-bug="${b.id}">📍 ${b.id} ${esc(b.title)}</button>`).join("") ||
+      pages.map((p) => `<button type="button" data-goto="${esc(p)}">📄 ${esc(p)}</button>`).join("") +
+      hits.map((b) => `<button type="button" data-bug="${esc(b.id)}">📍 ${esc(b.id)} ${esc(b.title)}</button>`).join("") ||
       '<p class="empty">No results</p>';
     $("searchResults").querySelectorAll("[data-goto]").forEach((btn) =>
       btn.addEventListener("click", () => { $("searchOverlay").hidden = true; showPage(btn.dataset.goto); }));
@@ -930,7 +1018,7 @@
   function renderMessages() {
     $("messageThread").innerHTML = MESSAGES.map(([who, role, time, text]) =>
       `<div class="message">${avatarFor(who)}<span>
-        <strong>${who}</strong> <em class="msg-role">${role}</em> <small class="msg-time">${time}</small>
+        <strong>${esc(who)}</strong> <em class="msg-role">${esc(role)}</em> <small class="msg-time">${esc(time)}</small>
         <p>${esc(text)}</p></span></div>`).join("");
     $("messageThread").scrollTop = $("messageThread").scrollHeight;
   }
@@ -968,7 +1056,7 @@
   }
   function deleteWorkspaceByName(name) {
     if (!name) return toast("First click a workspace to select it, then delete.");
-    if (!confirm(`Delete workspace "${name}"?`)) return false;
+    if (!confirm(`Delete workspace "${esc(name)}"?`)) return false;
     document.querySelectorAll(".workspace-list [data-ws]").forEach((btn) => {
       if ((btn.dataset.wsName || btn.textContent.replace(/[0-9]/g, "").trim()) === name) btn.remove();
     });
@@ -987,18 +1075,23 @@
     const wsName = btn.dataset.wsName || btn.textContent.replace(/[0-9]/g,"").trim();
     selectedWorkspace = wsName;
     $("workspaceTitle").textContent = wsName + " — Projects";
+    const wsBugs = bugs.filter((b) => b.project === wsName);
+    const wsDone = wsBugs.length ? Math.round(wsBugs.filter((b) => !BM.isOpen(b)).length / wsBugs.length * 100) : 0;
+    const wsTeam = [...new Set(wsBugs.map((b) => b.assignee).filter(Boolean))];
     $("workspaceProjects").innerHTML = ((WORKSPACE_PROJECTS[wsName]||[]).map((p,i)=>{
-      const team = TEAM.slice(i*2, i*2+3);
-      const done = 35 + i*13;
-      return `<article class="project-card" data-modal-project="${p}"><h3>📁 ${p}</h3><p class="note">Team: ${team.join(", ")}</p><p class="note">Bugs reported: ${4+i*3} · Finished: ${done}%</p><div class="progress"><i style="width:${done}%"></i></div></article>`;
-    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${wsName}</h3><p class="note">Add a new project and assign team members from Projects page.</p><input id="modalProjectName" type="text" placeholder="Project name"><button type="button" class="btn" id="modalCreateProject">Create project</button>
+      const own = bugs.filter((b) => b.project === p);
+      const items = own.length ? own : wsBugs;
+      const done = items.length ? Math.round(items.filter((b) => !BM.isOpen(b)).length / items.length * 100) : 0;
+      const team = [...new Set(items.map((b) => b.assignee).filter(Boolean))];
+      return `<article class="project-card" data-modal-project="${esc(p)}"><h3>📁 ${esc(p)}</h3><p class="note">Team: ${esc(team.join(", ") || "Unassigned")}</p><p class="note">Bugs reported: ${items.length} · Finished: ${done}%</p><div class="progress"><i style="width:${done}%"></i></div></article>`;
+    }).join("")) + `<article class="project-card"><h3>➕ Create project in ${esc(wsName)}</h3><p class="note">Add a new project and assign team members from Projects page.</p><input id="modalProjectName" type="text" placeholder="Project name"><button type="button" class="btn" id="modalCreateProject">Create project</button>
       <button type="button" class="btn ghost" id="modalDeleteWorkspace">Delete this workspace</button></article>`;
     $("workspaceModal").classList.remove("hidden");
     $("modalDeleteWorkspace")?.addEventListener("click",()=>deleteWorkspaceByName(wsName));
     $("modalCreateProject")?.addEventListener("click",()=>{
       const n=$("modalProjectName").value.trim(); if(!n) return toast("Please enter a project name");
       const card=document.createElement("article");card.className="project-card";
-      card.innerHTML=`<h3>📁 ${n}</h3><p class="note">Team: Ali Raza, Fatima Noor</p><p class="note">Bugs reported: 0 · Finished: 0%</p><div class="progress"><i style="width:0%"></i></div>`;
+      card.innerHTML=`<h3>📁 ${esc(n)}</h3><p class="note">Team: Ali Raza, Fatima Noor</p><p class="note">Bugs reported: 0 · Finished: 0%</p><div class="progress"><i style="width:0%"></i></div>`;
       $("workspaceProjects").prepend(card);
       const savedP=JSON.parse(localStorage.getItem("bugmark-projects")||"[]");savedP.push({name:n,workspace:wsName,assignees:["Ali Raza","Fatima Noor"]});localStorage.setItem("bugmark-projects",JSON.stringify(savedP));
       toast("Project created: "+n);
@@ -1018,7 +1111,7 @@
         <p><strong>Team members</strong></p>
         <p class="note">${Object.entries(byPerson).map(([n,c])=>`${esc(n)} — ${c} bugs`).join("<br>") || "No bugs assigned yet"}</p>
         <p><strong>Recent bugs</strong></p>
-        <p class="note">${items.slice(0,6).map(b=>`${b.id} ${esc(b.title)} · ${b.severity} · ${b.status}`).join("<br>") || "No bugs reported yet"}</p>
+        <p class="note">${items.slice(0,6).map(b=>`${esc(b.id)} ${esc(b.title)} · ${esc(b.severity)} · ${esc(b.status)}`).join("<br>") || "No bugs reported yet"}</p>
         <button type="button" class="btn" onclick="document.getElementById('workspaceModal').classList.add('hidden')">Close</button>
       </article>`;
     }));
@@ -1029,11 +1122,11 @@
       document.querySelectorAll(".workspace-list [data-ws]").forEach((btn) => {
         if (btn.textContent.replace(/[0-9]/g, "").trim() === name) btn.remove();
       }));
-    JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]").forEach(n=>{const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${n} <b>0</b>`;document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace")?.appendChild(opt)});
+    JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]").forEach(n=>{const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${esc(n)} <b>0</b>`;document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace")?.appendChild(opt)});
     const role=(window.BugMarkUser||{}).role;
     if(role==="Developer"||role==="Tester"){["createWorkspace","deleteWorkspace","createProject"].forEach(id=>{const el=$(id);if(el)el.style.display="none"})}
   })();
-  $("createWorkspace")?.addEventListener("click",()=>{const n=$("newWorkspace").value.trim();if(!n)return toast("Please enter a workspace name");const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.dataset.wsName=n;li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${n} <b>0</b>`;document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace").appendChild(opt);lsSet("bugmark-deleted-workspaces",lsGet("bugmark-deleted-workspaces",[]).filter(x=>x!==n));$("newWorkspace").value="";const saved=JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]");saved.push(n);localStorage.setItem("bugmark-workspaces",JSON.stringify(saved));toast("Workspace created: "+n)});
+  $("createWorkspace")?.addEventListener("click",()=>{const n=$("newWorkspace").value.trim();if(!n)return toast("Please enter a workspace name");const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.dataset.wsName=n;li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${esc(n)} <b>0</b>`;document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace").appendChild(opt);lsSet("bugmark-deleted-workspaces",lsGet("bugmark-deleted-workspaces",[]).filter(x=>x!==n));$("newWorkspace").value="";const saved=JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]");saved.push(n);localStorage.setItem("bugmark-workspaces",JSON.stringify(saved));toast("Workspace created: "+n)});
   $("deleteWorkspace")?.addEventListener("click",()=>deleteWorkspaceByName(selectedWorkspace));
   $("createProject")?.addEventListener("click",()=>{
     const n=$("newProject").value.trim(); if(!n) return toast("Please enter a project name");
@@ -1045,7 +1138,13 @@
     $("newProject").value=""; renderProjects(); updateWorkspaceCounts();
     toast("Project created: "+n);
   });
-  $("bellBtn")?.addEventListener("click",()=>showInfo("Notifications","2 critical bugs need attention. SLA overdue: 2. New guest report in Inbox."));
+  $("bellBtn")?.addEventListener("click", () => {
+    const crit = bugs.filter((b) => BM.isOpen(b) && b.severity === "Critical").length;
+    const overdue = bugs.filter((b) => BM.isOverdue(b)).length;
+    const inbox = bugs.filter((b) => b.status === "Inbox").length;
+    showInfo("Notifications",
+      `${crit} critical bug(s) open. SLA overdue: ${overdue}. Inbox waiting for triage: ${inbox}.`);
+  });
   $("helpBtn")?.addEventListener("click",()=>showInfo("Help & Support","Report bugs from the Chrome extension, triage them in My Bugs, and track fixes on the Board. Press Ctrl+K to search."));
   $("upgradeBtn")?.addEventListener("click",()=>showInfo("BugMark Pro","Pro plan will be available soon. Advanced analytics, forecasting and unlimited workspaces are coming."));
   $("infoClose")?.addEventListener("click",()=>$("infoModal").classList.add("hidden"));
