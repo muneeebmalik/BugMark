@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=13" />
+    <link rel="stylesheet" href="styles.css?v=14" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
@@ -229,11 +229,14 @@
       <section class="card reveal page" id="activity" data-page="activity">
         <h2>🔔 Activity &amp; notifications</h2>
         <p class="note page-sub">Everything that changed, and where alerts go.</p>
-        <div class="notify-prefs">
-          <label><input type="checkbox" checked /> Email alerts</label>
-          <label><input type="checkbox" checked /> Slack alerts</label>
-          <label><input type="checkbox" /> WhatsApp alerts</label>
-          <label><input type="checkbox" checked /> @mentions only</label>
+        <div class="panel">
+          <h3>Notification preferences</h3>
+          <div class="pref-list">
+            <label><span>✉️ Email alerts<small>Critical bugs and SLA breaches</small></span><input type="checkbox" checked /></label>
+            <label><span>💬 Slack alerts<small>New bugs in #bugmark channel</small></span><input type="checkbox" checked /></label>
+            <label><span>🟢 WhatsApp alerts<small>Only critical, only for on-call</small></span><input type="checkbox" /></label>
+            <label><span>🔔 @mentions only<small>Quiet mode for everything else</small></span><input type="checkbox" checked /></label>
+          </div>
         </div>
         <div class="activity-grid">
           <div><h3>Timeline</h3><div class="timeline" id="activityFeed"></div></div>
@@ -275,7 +278,23 @@
       <section class="card reveal page" id="integrations" data-page="integrations">
         <h2>🧩 Integrations</h2>
         <p class="note page-sub">Connect BugMark with the tools your team already uses.</p>
+        <div class="panel">
+          <strong>Connect a tool to sync bugs both ways</strong>
+          <div class="rank-controls">
+            <input id="integrationSearch" type="search" placeholder="🔍 Search integrations..." />
+          </div>
+          <p class="note">Sync status: <b style="color:#0b6e5d">● All systems synced</b> · Last sync 2 min ago</p>
+        </div>
         <div class="project-grid" id="integrationGrid"></div>
+        <div class="api-box">
+          <strong>🔑 API keys</strong>
+          <p class="note">Use a key to send bugs from your own app into BugMark.</p>
+          <div class="rank-controls">
+            <input type="text" readonly value="bm_live_••••••••••••4f2a" />
+            <button type="button" class="ghost" id="regenKeyBtn">Regenerate</button>
+          </div>
+          <p class="note">Demo key shown for preview — generate a real key after connecting your account.</p>
+        </div>
         <div class="api-box">
           <strong>Webhook</strong>
           <div class="rank-controls">
@@ -333,7 +352,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=11"></script>
+    <script src="src/app.js?v=12"></script>
       <div class="search-overlay" id="searchOverlay" hidden>
       <div class="search-box">
         <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />

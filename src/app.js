@@ -381,9 +381,9 @@
     }).join("");
     $("sprintBacklog").innerHTML = open
       .sort((x, y) => BM.urgencyScore(y) - BM.urgencyScore(x)).slice(0, 6)
-      .map((b) => `<div class="member-row"><span class="badge ${b.severity}">${b.severity}</span>
-        <span><strong>${esc(b.title)}</strong><small>${b.id} · ${esc(b.project)}</small></span>
-        <b>${pointsFor(b)} pts</b></div>`).join("");
+      .map((b) => `<div class="member-row"><span class="drag-handle">⠿</span><span class="badge ${b.severity}">${b.severity}</span>
+        <span><strong>${esc(b.title)}</strong><small>${b.id} · ${esc(b.project)} · ${b.status}</small></span>
+        ${b.assignee ? avatarFor(b.assignee) : ""}<b>${pointsFor(b)} pts</b></div>`).join("");
   }
   function renderActivity() {
     const events = bugs.slice(0, 8).map((b, i) => ({
@@ -428,7 +428,7 @@
     $("integrationGrid").innerHTML = tools.map(([name, desc, on]) => `
       <article class="project-card"><h3>${name}</h3><p>${desc}</p>
       <button type="button" class="${on ? "" : "ghost"}" data-integration="${name}">${on ? "✓ Connected" : "Connect"}</button>
-      <small class="demo-note">Demo button — connect your account to enable</small></article>`).join("");
+      <small class="demo-note">Demo button — shows Connected for preview, not actually connected. Connect your account to enable.</small></article>`).join("");
     $("integrationGrid").querySelectorAll("[data-integration]").forEach((btn) =>
       btn.addEventListener("click", () => {
         const connected = btn.textContent.includes("Connected");
@@ -442,6 +442,7 @@
     const critical = open.filter((b) => b.severity === "Critical").length;
     const readiness = Math.max(0, 100 - critical * 18 - open.filter((b) => BM.isOverdue(b)).length * 10);
     $("insightStats").innerHTML = `
+      <div class="stat"><b>94.7%</b><span>Auto-triage accuracy</span><em class="trend up">↗ 2.1% this month</em></div>
       <div class="stat"><b>${readiness}%</b><span>Release readiness</span></div>
       <div class="stat"><b>${critical}</b><span>Critical open</span></div>
       <div class="stat"><b>${open.length}</b><span>Open bugs</span></div>
