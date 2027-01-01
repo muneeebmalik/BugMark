@@ -421,3 +421,16 @@ body{background:linear-gradient(135deg,#f4f1fd,#ece7fb)}
 .message p{background:#fff;border:1px solid #e7e1fa;box-shadow:0 4px 14px rgba(91,33,182,.06)}
 .panel{background:#fff}
 .drag-handle{color:#b7a8d9;cursor:grab;font-size:1.1rem}
+
+/* Compact scale: fits at 100% zoom like 80% */
+html{font-size:14.5px}
+main.layout{padding:24px 34px}
+.card{padding:22px}
+.side-nav a{padding:7px 12px;font-size:.92rem}
+.greeting{font-size:1.7rem}
+.stat{padding:14px}
+.stat b{font-size:1.7rem}
+/* Chat: fixed box, messages scroll, send pinned at bottom */
+.activity-grid .panel{display:flex;flex-direction:column;height:560px}
+.message-thread{flex:1;overflow-y:auto;padding-right:6px;align-content:start}
+.activity-grid .panel .rank-controls{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
