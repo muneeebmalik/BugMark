@@ -87,7 +87,7 @@
       </div>`).join("");
   }
 
-  const PAGES = ["dashboard", "bugs", "report", "board", "analytics", "guest"];
+  const PAGES = ["dashboard", "bugs", "report", "board", "analytics", "guest", "projects", "members"];
   function showPage(page, pushHash = true) {
     if (!PAGES.includes(page)) page = "dashboard";
     document.querySelectorAll(".page").forEach((el) =>
@@ -291,11 +291,75 @@
     URL.revokeObjectURL(a.href);
   });
 
+  const WORKSPACES = {
+    all: null,
+    product: ["Web App", "API"],
+    client: ["Website", "Guest reports"],
+  };
+  const MEMBERS = [
+    { name: "Muneeb Asif", role: "Project Lead", email: "lead@bugmark.app" },
+    { name: "Ali Raza", role: "Developer", email: "dev@bugmark.app" },
+    { name: "Fatima Noor", role: "Tester", email: "tester@bugmark.app" },
+    { name: "Hassan Tariq", role: "Developer", email: "hassan@bugmark.app" },
+    { name: "Ayesha Khan", role: "Tester", email: "ayesha@bugmark.app" },
+  ];
+  function avatarFor(name) {
+    const colors = ["#7c3aed", "#2563eb", "#0e9f8a", "#db2777", "#e0a83c", "#0891b2"];
+    let hash = 0;
+    for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) % colors.length;
+    const initials = name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+    return `<span class="avatar mini" style="background:${colors[hash]}">${initials}</span>`;
+  }
+  function visibleBugs() {
+    const ws = $("workspaceSelect")?.value || "all";
+    const allowed = WORKSPACES[ws];
+    return allowed ? bugs.filter((b) => allowed.includes(b.project)) : bugs;
+  }
+  function renderProjects() {
+    const list = visibleBugs();
+    const projects = [...new Set(list.map((b) => b.project || "General"))];
+    $("projectGrid").innerHTML = projects.map((project) => {
+      const items = list.filter((b) => (b.project || "General") === project);
+      const open = items.filter(BM.isOpen);
+      const critical = open.filter((b) => b.severity === "Critical").length;
+      const done = items.length - open.length;
+      const pct = items.length ? Math.round(done / items.length * 100) : 0;
+      const members = [...new Set(items.map((b) => b.assignee).filter(Boolean))];
+      return `<article class="project-card" data-project="${esc(project)}">
+        <h3>📁 ${esc(project)}</h3>
+        <p>${items.length} bugs · ${open.length} open · ${critical} critical</p>
+        <div class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></div>
+        <small>${pct}% resolved</small>
+        <div class="avatar-stack">${members.map(avatarFor).join("")}</div>
+      </article>`;
+    }).join("") || '<p class="empty">No projects in this workspace yet.</p>';
+    $("projectGrid").querySelectorAll("[data-project]").forEach((card) =>
+      card.addEventListener("click", () => {
+        const search = $("bugSearch");
+        if (search) search.value = card.dataset.project;
+        showPage("bugs");
+        renderBugs();
+      }));
+  }
+  function renderMembers() {
+    $("memberList").innerHTML = MEMBERS.map((member) => {
+      const assigned = bugs.filter((b) => b.assignee === member.name && BM.isOpen(b));
+      return `<div class="member-row">${avatarFor(member.name)}
+        <span><strong>${member.name}</strong><small>${member.email}</small></span>
+        <span class="role-badge">${member.role}</span>
+        <b>${assigned.length} open</b></div>`;
+    }).join("");
+  }
+
   function renderAll() {
     renderDashboard();
     renderBugs();
     renderBoard();
     renderAnalytics();
+    renderProjects();
+    renderMembers();
+    const bugsNav = document.querySelector('[data-nav="bugs"]');
+    if (bugsNav) bugsNav.innerHTML = `📍 Bugs <span class="nav-badge">${bugs.filter(BM.isOpen).length}</span>`;
   renderWeekly();
   }
 
@@ -507,6 +571,48 @@
   if (new URLSearchParams(location.search).has("guest")) {
     $("loginOverlay").classList.add("hidden");
   }
+
+  $("workspaceSelect")?.addEventListener("change", () => {
+    renderAll();
+    toast("Workspace switched");
+  });
+  $("inviteBtn")?.addEventListener("click", () => {
+    const email = $("inviteEmail").value.trim();
+    if (!email.includes("@")) { toast("Enter a valid email"); return; }
+    $("inviteNote").textContent = `Invite sent to ${email} with guest reporter link.`;
+    $("inviteEmail").value = "";
+    toast("Invite sent");
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      $("searchOverlay").hidden = false;
+      $("globalSearch").focus();
+      renderSearch("");
+    }
+    if (e.key === "Escape") $("searchOverlay").hidden = true;
+  });
+  $("searchOverlay")?.addEventListener("click", (e) => {
+    if (e.target === $("searchOverlay")) $("searchOverlay").hidden = true;
+  });
+  function renderSearch(query) {
+    const q = query.toLowerCase();
+    const pages = PAGES.filter((p) => p.includes(q));
+    const hits = bugs.filter((b) => `${b.id} ${b.title} ${b.project}`.toLowerCase().includes(q)).slice(0, 6);
+    $("searchResults").innerHTML =
+      pages.map((p) => `<button type="button" data-goto="${p}">📄 ${p}</button>`).join("") +
+      hits.map((b) => `<button type="button" data-bug="${b.id}">📍 ${b.id} ${esc(b.title)}</button>`).join("") ||
+      '<p class="empty">No results</p>';
+    $("searchResults").querySelectorAll("[data-goto]").forEach((btn) =>
+      btn.addEventListener("click", () => { $("searchOverlay").hidden = true; showPage(btn.dataset.goto); }));
+    $("searchResults").querySelectorAll("[data-bug]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        $("searchOverlay").hidden = true;
+        selectedId = btn.dataset.bug;
+        showPage("bugs");
+      }));
+  }
+  $("globalSearch")?.addEventListener("input", (e) => renderSearch(e.target.value));
 
   showPage(location.hash.slice(1) || "dashboard", false);
 })();

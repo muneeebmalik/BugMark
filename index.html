@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=9" />
+    <link rel="stylesheet" href="styles.css?v=10" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
@@ -41,6 +41,14 @@
         </div>
         <h1>Good morning, Muneeb</h1><p class="lede" style="margin-bottom:2px"><strong>Find it. Track it. Fix it.</strong></p>
         <p class="lede">A web bug reporting tool with project management: severity and SLA tracking, urgency scoring, duplicate detection, a kanban board, and analytics — built for software teams.</p>
+        <label class="workspace-switcher">
+          <span>Workspace</span>
+          <select id="workspaceSelect">
+            <option value="all">🏢 Muneeb's Workspace</option>
+            <option value="product">🚀 Product Team</option>
+            <option value="client">🤝 Client Projects</option>
+          </select>
+        </label>
         <nav class="side-nav" aria-label="Dashboard">
           <a href="#dashboard" data-nav="dashboard">🏠 Dashboard</a>
           <a href="#bugs" data-nav="bugs">📍 Bugs</a>
@@ -48,6 +56,8 @@
           <a href="#board" data-nav="board">📋 Board</a>
           <a href="#analytics" data-nav="analytics">📊 Analytics</a>
           <a href="#guest" data-nav="guest">🔗 Guest link</a>
+          <a href="#projects" data-nav="projects">🗂️ Projects</a>
+          <a href="#members" data-nav="members">👥 Members</a>
         </nav>
         <div class="side-user" id="sideUser"><span class="avatar">MA</span><span><strong>Muneeb Asif</strong><small>Product Lead</small></span></div>
         <div class="hero-pills" aria-hidden="true">
@@ -164,6 +174,27 @@
         <div class="actions"><button id="guestSubmitBtn" type="button">📍 Send report</button></div>
       </section>
 
+
+      <section class="card reveal page" id="projects" data-page="projects">
+        <h2>🗂️ Projects</h2>
+        <p class="note page-sub">Every project in this workspace, with its bugs and team.</p>
+        <div class="project-grid" id="projectGrid"></div>
+      </section>
+
+      <section class="card reveal page" id="members" data-page="members">
+        <h2>👥 Members</h2>
+        <p class="note page-sub">People in this workspace, their roles and workload.</p>
+        <div class="member-list" id="memberList"></div>
+        <div class="api-box">
+          <strong>Invite a member</strong>
+          <div class="rank-controls">
+            <input id="inviteEmail" type="email" placeholder="teammate@company.com" />
+            <button id="inviteBtn" type="button">Send invite</button>
+          </div>
+          <p class="note" id="inviteNote">They get a guest reporter link plus a role-based login.</p>
+        </div>
+      </section>
+
       <section class="card reveal page" id="analytics" data-page="analytics">
         <h2>📊 Analytics</h2>
         <p class="note page-sub">Resolution performance and bug distribution.</p>
@@ -199,6 +230,12 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=7"></script>
+    <script src="src/app.js?v=8"></script>
+      <div class="search-overlay" id="searchOverlay" hidden>
+      <div class="search-box">
+        <input id="globalSearch" type="search" placeholder="Search bugs, projects, pages... (Esc to close)" />
+        <div id="searchResults"></div>
+      </div>
+    </div>
   </body>
 </html>
