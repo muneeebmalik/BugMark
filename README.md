@@ -49,7 +49,7 @@ console errors — and send it straight into a team dashboard for triage.
 - 📊 **Analytics** — square chart boxes, status donut, severity by project, bug trend, key insights, weekly report
 - 🗂️ **Workspaces → Projects → Team** — click a workspace to see its projects, click a project for team members, bugs reported and % finished
 - 🔐 **Login + roles** — Project Lead, Developer, Tester, Admin demo accounts, guest reporter link
-- 📅 **Calendar, Sprint, SLA, Activity, AI Insights, Integrations** pages
+- 📅 **Calendar, Sprint, SLA, Activity, Smart Insights, Integrations** pages
 - ⚙️ **FastAPI backend** — JWT auth, bug CRUD, comments, stats;
   MongoDB Atlas or SQLite, Docker, Render blueprint
 - 🌙 Full-screen purple dashboard, dark/light pill toggle, Ctrl+K search
@@ -59,7 +59,8 @@ console errors — and send it straight into a team dashboard for triage.
 ```bash
 # Dashboard
 npm start                 # http://localhost:8000
-npm test                  # 9 engine tests
+npm test                  # 15 tests
+npm run build             # rebuild src/app.js from src/modules/
 
 # Backend
 cd backend
@@ -98,3 +99,5 @@ extended with console capture, offline queueing and smart triage.
 - [ ] Guest reporter links for clients
 - [ ] Full-page scrolling capture
 - [ ] Deploy backend and connect the live dashboard
+
+See [CHANGELOG.md](CHANGELOG.md) for release history. Demo login accounts are for exploring the static demo only; real auth is the backend JWT API.
