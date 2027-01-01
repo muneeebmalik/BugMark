@@ -862,6 +862,12 @@
     showPage("projects");
     toast(btn.textContent.trim());
   }));
+  const showInfo=(title,body)=>{$("infoTitle").textContent=title;$("infoBody").textContent=body;$("infoModal").classList.remove("hidden")};
+  $("bellBtn")?.addEventListener("click",()=>showInfo("Notifications","2 critical bugs need attention. SLA overdue: 2. New guest report in Inbox."));
+  $("helpBtn")?.addEventListener("click",()=>showInfo("Help & Support","Report bugs from the Chrome extension, triage them in My Bugs, and track fixes on the Board. Press Ctrl+K to search."));
+  $("upgradeBtn")?.addEventListener("click",()=>showInfo("BugMark Pro","Pro plan will be available soon. Advanced analytics, forecasting and unlimited workspaces are coming."));
+  $("infoClose")?.addEventListener("click",()=>$("infoModal").classList.add("hidden"));
+  $("infoModal")?.addEventListener("click",(e)=>{if(e.target.id==="infoModal")e.target.classList.add("hidden")});
   $("topSearchBtn")?.addEventListener("click", () => {
     $("searchOverlay").hidden = false; $("globalSearch").focus(); renderSearch("");
   });

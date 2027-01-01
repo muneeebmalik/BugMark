@@ -593,3 +593,8 @@ main.layout{padding-top:44px}
 .hero-top,.side-nav a,.workspace-list button,.workspace-list p,.tagline{text-align:left;justify-content:flex-start;margin-left:0}
 .tagline{margin-left:40px}
 .side-nav a,.workspace-list button{padding-left:10px}
+.modal{position:fixed;inset:0;background:rgba(30,10,60,.55);display:grid;place-items:center;z-index:200}
+.modal.hidden{display:none}
+.modal-card{background:#fff;border-radius:20px;padding:26px;max-width:380px;width:90%;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.modal-card h3{margin:0 0 10px}
+.modal-card p{color:#555;line-height:1.6}
