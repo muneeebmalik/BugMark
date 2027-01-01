@@ -544,3 +544,17 @@ main.layout{padding-top:44px}
 #funnelList,.panel{border-radius:20px}
 .side-nav a{justify-content:flex-start;text-align:left}
 .workspace-list button{width:100%}
+
+/* Sidebar exact like mockup photo */
+.hero{width:264px}
+.hero .wrap{padding:24px 18px}
+.eyebrow{margin:0;font-size:1.5rem}
+.tagline{margin:2px 0 22px 52px}
+.side-nav{display:grid;gap:3px}
+.side-nav a{justify-content:flex-start;padding:10px 14px;font-size:1rem;font-weight:600;border-radius:12px}
+.workspace-list p{margin:18px 0 8px 14px}
+.workspace-list button{padding:8px 14px;font-size:.97rem}
+.insights-box{margin:22px 0 16px}
+.side-user{position:static;margin-top:14px;background:none;backdrop-filter:none;border-top:1px solid rgba(255,255,255,.2);border-radius:0;padding:14px 4px}
+.top-theme{background:#ede9fe;border:1px solid #e7e1fa}
+.top-theme .theme-knob{background:#fff}
