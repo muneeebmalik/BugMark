@@ -511,7 +511,7 @@
       const open = mine.filter(b=>b.status==="Open"||b.status==="Inbox").length;
       const prog = mine.filter(b=>b.status==="In Progress"||b.status==="In Review").length;
       const done = mine.filter(b=>!BM.isOpen(b)).length;
-      const total = Math.max(1, mine.length);
+      const total = 4;
       return `<div class="workload-row">${avatarFor(m.name)}
         <span class="workload-name"><strong>${m.name}</strong><small>${m.role}</small></span>
         <span class="workload-bar"><i style="width:${open/total*100}%;background:#6d28d9"></i><i style="width:${prog/total*100}%;background:#c4b5fd"></i><i style="width:${done/total*100}%;background:#6ee7a8"></i></span>
@@ -546,7 +546,7 @@
     renderWorkload();
     renderReports();
     const bugsNav = document.querySelector('[data-nav="bugs"]');
-    if (bugsNav) bugsNav.innerHTML = `📍 Bugs <span class="nav-badge">${bugs.filter(BM.isOpen).length}</span>`;
+    if (bugsNav) bugsNav.innerHTML = `🐞 My Bugs <span class="nav-badge">${bugs.filter(BM.isOpen).length}</span>`;
   renderWeekly();
   }
 

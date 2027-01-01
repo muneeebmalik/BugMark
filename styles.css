@@ -484,3 +484,8 @@ main.layout{padding-top:34px}
 .workload-name{min-width:150px}.workload-name small{display:block;color:var(--muted)}
 .workload-bar{flex:1;display:flex;height:18px;border-radius:999px;overflow:hidden;background:#f1eafd}
 .workload-bar i{display:block;height:100%}
+.hero .wrap{scrollbar-width:none}
+.side-nav a{padding:6px 12px}
+.workspace-list button{white-space:nowrap;font-size:.9rem}
+.insights-box button{white-space:nowrap}
+.workspace-switcher{display:none}
