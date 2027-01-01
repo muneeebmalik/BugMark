@@ -628,3 +628,9 @@ main.layout{padding-top:44px}
 .trend-svg{width:100%;height:auto}
 .analytics-grid{grid-template-columns:1fr 1fr}
 .analytics-grid .panel{aspect-ratio:1;overflow:hidden}
+.donut{width:260px;height:260px}
+.donut span{width:150px;height:150px}
+.vchart{height:320px}
+.vbar{width:48px}
+.trend-svg{height:300px}
+.analytics-grid .panel{padding:24px}
