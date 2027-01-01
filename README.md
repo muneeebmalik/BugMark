@@ -29,7 +29,7 @@ the real popup page, or see the [annotation editor](https://muneeebmalik.github.
 
 ### Dashboard
 
-[![BugMark dashboard](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D49%23dashboard&screenshot=true&meta=false&embed=screenshot.url)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#dashboard)
+[![BugMark dashboard](docs/screenshots/dashboard.jpg)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#dashboard)
 
 *Team dashboard: KPI cards, bug heatmap, workspace list with bug counts,
 recent bugs and activity. Click a workspace to see its projects, click a
@@ -37,14 +37,14 @@ project for its team, bugs reported and % finished.*
 
 ### Analytics
 
-[![BugMark analytics](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D49%23analytics&screenshot=true&meta=false&embed=screenshot.url)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#analytics)
+[![BugMark analytics](docs/screenshots/analytics.jpg)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#analytics)
 
 *Analytics in square chart boxes: status donut, severity by project,
 weekly bug trend, workload and key insights computed from the bug data.*
 
 ### My Bugs
 
-[![BugMark My Bugs](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F%3Fdemo%3D1%26v%3D49%23bugs&screenshot=true&meta=false&embed=screenshot.url)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#bugs)
+[![BugMark My Bugs](docs/screenshots/bugs.jpg)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#bugs)
 
 *Bug list with search, filters and tabs; open any bug for its annotated
 screenshot, network/console logs, comments and smart-triage suggestions.*
