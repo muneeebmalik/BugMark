@@ -874,7 +874,7 @@
     if (select) select.value = btn.dataset.ws;
     renderAll();
     showPage("projects");
-    toast(btn.textContent.trim());
+    toast("Workspace: "+btn.textContent.trim()+" — projects below"); const h=document.querySelector("#projects h2"); if(h) h.textContent="🗂️ Projects — "+btn.textContent.trim();
   }));
   const showInfo=(title,body)=>{$("infoTitle").textContent=title;$("infoBody").textContent=body;$("infoModal").classList.remove("hidden")};
   (function restoreSaved(){
