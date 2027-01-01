@@ -877,7 +877,7 @@
     "E-commerce": ["Storefront","Cart & Checkout","Orders","Inventory","Seller Center"],
   };
   const TEAM = ["Ali Raza","Fatima Noor","Sara Khan","Hassan Tariq","Ahmed Khan","Ayesha Malik","Bilal Ahmed","Zainab Tariq","Usman Ghani","Hira Shahid","Omar Farooq","Maryam Aslam","Hamza Iqbal","Noor Fatima"];
-  document.querySelectorAll("[data-ws]").forEach((btn) => btn.addEventListener("click", () => {
+  document.querySelector(".workspace-list")?.addEventListener("click", (event) => { const btn = event.target.closest("[data-ws]"); if (!btn) return;
     const select = $("workspaceSelect");
     if (select) select.value = btn.dataset.ws;
     renderAll();
@@ -898,7 +898,8 @@
       toast("Project created: "+n);
     });
     const h=document.querySelector("#projects h2"); if(h) h.textContent="🗂️ Projects — "+btn.textContent.trim();
-  }));
+    document.querySelectorAll("#workspaceProjects .project-card").forEach(card=>card.addEventListener("click",()=>toast(card.querySelector("h3").textContent.trim()+" opened")));
+  });
   const showInfo=(title,body)=>{$("infoTitle").textContent=title;$("infoBody").textContent=body;$("infoModal").classList.remove("hidden")};
   (function restoreSaved(){
     JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]").forEach(n=>{const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${n} <b>0</b>`;document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace")?.appendChild(opt)});
@@ -906,7 +907,7 @@
     const role=(window.BugMarkUser||{}).role;
     if(role==="Developer"||role==="Tester"){["createWorkspace","deleteWorkspace","createProject"].forEach(id=>{const el=$(id);if(el)el.style.display="none"})}
   })();
-  $("createWorkspace")?.addEventListener("click",()=>{const n=$("newWorkspace").value.trim();if(!n)return toast("Please enter a workspace name");const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${n} <b>0</b>`;li.addEventListener("click",()=>location.reload());document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace").appendChild(opt);$("newWorkspace").value="";const saved=JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]");saved.push(n);localStorage.setItem("bugmark-workspaces",JSON.stringify(saved));toast("Workspace created: "+n)});
+  $("createWorkspace")?.addEventListener("click",()=>{const n=$("newWorkspace").value.trim();if(!n)return toast("Please enter a workspace name");const li=document.createElement("button");li.type="button";li.dataset.ws="all";li.innerHTML=`<i class="dot" style="background:#22c55e"></i>${n} <b>0</b>`;document.querySelector(".workspace-list").appendChild(li);const opt=document.createElement("option");opt.textContent=n;$("projectWorkspace").appendChild(opt);$("newWorkspace").value="";const saved=JSON.parse(localStorage.getItem("bugmark-workspaces")||"[]");saved.push(n);localStorage.setItem("bugmark-workspaces",JSON.stringify(saved));toast("Workspace created: "+n)});
   $("deleteWorkspace")?.addEventListener("click",()=>{if(!confirm("Delete the last workspace?"))return;const list=document.querySelectorAll(".workspace-list button");const last=list[list.length-1];if(last){const n=last.textContent.trim();last.remove();toast("Workspace deleted: "+n)}});
   $("createProject")?.addEventListener("click",()=>{const n=$("newProject").value.trim();if(!n)return toast("Please enter a project name");const card=document.createElement("article");card.className="project-card";card.innerHTML=`<h3>📁 ${n}</h3><p class="note">Workspace: ${$("projectWorkspace").value}</p><p class="note">Assigned to: ${[...document.querySelectorAll("#devChecks input:checked")].map(i=>i.value).join(", ")||"—"}</p><button type="button" class="btn ghost" onclick="this.closest('.project-card').remove()">Delete project</button><p class="note">0 bugs · 0 open · 0 critical</p><div class="progress"><i style="width:0%"></i></div><p class="note">New project</p>`;$("projectGrid").prepend(card);$("newProject").value="";const savedP=JSON.parse(localStorage.getItem("bugmark-projects")||"[]");savedP.push({name:n,workspace:$("projectWorkspace").value,assignees:[...document.querySelectorAll("#devChecks input:checked")].map(i=>i.value)});localStorage.setItem("bugmark-projects",JSON.stringify(savedP));toast("Project created: "+n)});
   $("bellBtn")?.addEventListener("click",()=>showInfo("Notifications","2 critical bugs need attention. SLA overdue: 2. New guest report in Inbox."));
