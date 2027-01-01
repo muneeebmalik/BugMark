@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BugMark",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Capture, annotate, and report bugs directly from your browser \u2014 with network and console logs.",
   "permissions": [
     "activeTab",

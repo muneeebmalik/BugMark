@@ -541,3 +541,12 @@ body {
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+/* Aster navy + purple theme */
+body { background: #f6f7fb !important; color: #141433; font-family: Inter, system-ui, sans-serif; }
+header, .topbar, .header { background: linear-gradient(120deg, #0d0d2b, #1b1b4d) !important; color: #fff !important; }
+.btn-primary, #btn-submit { background: #7c3aed !important; border: 0 !important; border-radius: 12px !important; color: #fff !important; font-weight: 700; }
+.btn-primary:hover, #btn-submit:hover { background: #6d28d9 !important; }
+.tool-btn.active { background: #7c3aed !important; color: #fff !important; border-color: #7c3aed !important; }
+.toolbar { background: rgba(255,255,255,.92) !important; backdrop-filter: blur(12px); border: 1.5px solid #e3e1f5 !important; border-radius: 18px !important; box-shadow: 0 18px 40px rgba(20,20,51,.16); }
+.input:focus, .textarea:focus { outline: 2px solid #7c3aed; border-color: transparent !important; }

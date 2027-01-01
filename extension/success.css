@@ -149,3 +149,7 @@ p {
   padding-top: 16px;
   width: 100%;
 }
+
+/* Aster navy + purple theme */
+body { background: linear-gradient(140deg, #0d0d2b, #1b1b4d 60%, #3b1470) !important; color: #fff; font-family: Inter, system-ui, sans-serif; }
+a, button { background: #7c3aed !important; color: #fff !important; border-radius: 12px !important; }

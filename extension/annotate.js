@@ -42,6 +42,10 @@ const state = {
   redoStack:   [],
   networkLogs: [],
   consoleLogs: [],
+  sensitiveRects: [],
+  element: null,
+  shapeStart: null,
+  shapeSnapshot: null,
   environment: null,
   pageUrl:     "",
   pageTitle:   "",
@@ -79,6 +83,9 @@ chrome.storage.local.get(["pendingBug"], function (result) {
   // Show network logs
   state.networkLogs = data.networkLogs || [];
   state.consoleLogs = data.consoleLogs || [];
+  state.sensitiveRects = data.sensitiveRects || [];
+  state.element = data.element || null;
+  if (state.element) { const d=document.getElementById("bug-description"); if(d && !d.value) d.value = `Element: ${state.element.selector}${state.element.text ? ` ("${state.element.text}")` : ""}`; }
   state.environment = data.environment || null;
   renderLogs(state.networkLogs);
 
@@ -217,6 +224,13 @@ drawCanvas.addEventListener("mousedown", (e) => {
     return;
   }
 
+  // ARROW / BOX — drag to draw shape with live preview
+  if (state.tool === "arrow" || state.tool === "box") {
+    state.shapeStart = pos;
+    state.shapeSnapshot = ctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height);
+    return;
+  }
+
   // PEN TOOL — start a stroke
   state.isDrawing = true;
   state.lastPos   = pos;
@@ -227,6 +241,11 @@ drawCanvas.addEventListener("mousedown", (e) => {
 
 drawCanvas.addEventListener("mousemove", (e) => {
   const pos = getCanvasPos(e);
+
+  if (state.shapeStart && (state.tool === "arrow" || state.tool === "box")) {
+    ctx.putImageData(state.shapeSnapshot, 0, 0);
+    drawShape(state.tool, state.shapeStart, pos);
+  }
 
   if (state.isDrawing && state.tool === "pen") {
     ctx.lineTo(pos.x, pos.y);
@@ -244,6 +263,14 @@ drawCanvas.addEventListener("mouseup", (e) => {
 
   if (state.isDrawing && state.tool === "pen") {
     state.isDrawing = false;
+    saveState();
+  }
+
+  if (state.shapeStart && (state.tool === "arrow" || state.tool === "box")) {
+    ctx.putImageData(state.shapeSnapshot, 0, 0);
+    drawShape(state.tool, state.shapeStart, pos);
+    state.shapeStart = null;
+    state.shapeSnapshot = null;
     saveState();
   }
 
@@ -470,7 +497,7 @@ function getFlattenedImage() {
     flatCtx.shadowBlur = 0;
   });
 
-  return flat.toDataURL("image/png");
+  return flat.toDataURL("image/jpeg", 0.85);
 }
 
 // ── Submit bug ────────────────────────────────────────────────
@@ -522,6 +549,12 @@ btnSubmit.addEventListener("click", async () => {
     }
   }
   bugReport.deliveredToDashboard = delivered;
+  const { pendingVideo } = await chrome.storage.local.get(["pendingVideo"]);
+  if (pendingVideo?.dataUrl) {
+    bugReport.videoDataUrl = pendingVideo.dataUrl;
+    await chrome.storage.local.remove("pendingVideo");
+  }
+  if (state.element) bugReport.element = state.element;
 
   // Save to storage
   chrome.storage.local.get(["bugReports"], function (result) {
@@ -539,4 +572,44 @@ btnDiscard.addEventListener("click", () => {
   if (confirm("Discard this bug report?")) {
     chrome.storage.local.remove("pendingBug", () => window.close());
   }
+});
+
+// ── Arrow / box shapes ────────────────────────────────────────
+function drawShape(tool, from, to) {
+  ctx.strokeStyle = state.penColor;
+  ctx.lineWidth = Math.max(3, state.penSize);
+  ctx.lineCap = "round";
+  if (tool === "box") {
+    ctx.strokeRect(Math.min(from.x, to.x), Math.min(from.y, to.y),
+      Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+    return;
+  }
+  const angle = Math.atan2(to.y - from.y, to.x - from.x);
+  const head = 18;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(to.x, to.y);
+  ctx.moveTo(to.x, to.y);
+  ctx.lineTo(to.x - head * Math.cos(angle - Math.PI / 6), to.y - head * Math.sin(angle - Math.PI / 6));
+  ctx.moveTo(to.x, to.y);
+  ctx.lineTo(to.x - head * Math.cos(angle + Math.PI / 6), to.y - head * Math.sin(angle + Math.PI / 6));
+  ctx.stroke();
+}
+
+// ── Auto-blur sensitive text found on the page ────────────────
+document.getElementById("btn-autoblur")?.addEventListener("click", () => {
+  if (!state.sensitiveRects.length) {
+    alert("No emails or numbers detected on this page.");
+    return;
+  }
+  const scaleX = drawCanvas.width / screenshotImg.clientWidth || 1;
+  const scaleY = drawCanvas.height / screenshotImg.clientHeight || 1;
+  // Rects are in page CSS pixels; screenshot may be cropped, so this is
+  // best-effort for full-tab captures.
+  const dpr = window.devicePixelRatio || 1;
+  for (const r of state.sensitiveRects) {
+    applyPixelBlur(r.x * dpr, r.y * dpr, r.width * dpr, r.height * dpr);
+  }
+  saveState();
+  alert(`Blurred ${state.sensitiveRects.length} sensitive item(s). Check the screenshot before submitting.`);
 });

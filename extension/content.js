@@ -187,3 +187,107 @@ function startAreaSelection(sendResponse) {
     document.removeEventListener("keydown", onKeyDown);
   }
 }
+
+// ── Element picker ────────────────────────────────────────────
+chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+  if (message.type === "START_PICKER") { startElementPicker(sendResponse); return true; }
+  if (message.type === "PAGE_INFO") {
+    sendResponse({ height: document.documentElement.scrollHeight,
+      width: document.documentElement.scrollWidth,
+      viewportHeight: window.innerHeight, viewportWidth: window.innerWidth,
+      dpr: window.devicePixelRatio || 1 });
+  }
+  if (message.type === "SCROLL_TO") {
+    window.scrollTo(0, message.y);
+    setTimeout(() => sendResponse({ ok: true }), 350);
+    return true;
+  }
+  if (message.type === "SENSITIVE_RECTS") {
+    sendResponse({ rects: findSensitiveRects() });
+  }
+});
+
+function selectorFor(el) {
+  if (el.id) return `#${el.id}`;
+  const parts = [];
+  let node = el;
+  while (node && node.nodeType === 1 && parts.length < 4) {
+    let part = node.tagName.toLowerCase();
+    if (node.className && typeof node.className === "string")
+      part += "." + node.className.trim().split(/\s+/).slice(0, 2).join(".");
+    parts.unshift(part);
+    node = node.parentElement;
+  }
+  return parts.join(" > ");
+}
+
+function startElementPicker(sendResponse) {
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;" +
+    "border:2px solid #7c3aed;background:rgba(124,58,237,.12);border-radius:4px;";
+  document.body.appendChild(box);
+  const label = document.createElement("div");
+  label.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;" +
+    "background:#141433;color:#fff;font:12px sans-serif;padding:4px 8px;border-radius:6px;";
+  document.body.appendChild(label);
+  let current = null;
+  function onMove(e) {
+    current = document.elementFromPoint(e.clientX, e.clientY);
+    if (!current || current === box) return;
+    const r = current.getBoundingClientRect();
+    Object.assign(box.style, { left: r.left + "px", top: r.top + "px",
+      width: r.width + "px", height: r.height + "px" });
+    label.textContent = selectorFor(current);
+    label.style.left = r.left + "px";
+    label.style.top = Math.max(0, r.top - 26) + "px";
+  }
+  function cleanup() {
+    box.remove(); label.remove();
+    document.removeEventListener("mousemove", onMove, true);
+    document.removeEventListener("click", onClick, true);
+    document.removeEventListener("keydown", onKey, true);
+  }
+  function onClick(e) {
+    e.preventDefault(); e.stopPropagation();
+    const el = current;
+    const r = el.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    cleanup();
+    setTimeout(() => sendResponse({ success: true,
+      element: { selector: selectorFor(el),
+        text: (el.innerText || el.value || "").trim().slice(0, 200),
+        tag: el.tagName.toLowerCase() },
+      region: { x: Math.round(Math.max(0, r.left - 8) * dpr),
+        y: Math.round(Math.max(0, r.top - 8) * dpr),
+        width: Math.round((r.width + 16) * dpr),
+        height: Math.round((r.height + 16) * dpr) } }), 150);
+  }
+  function onKey(e) {
+    if (e.key === "Escape") { cleanup(); sendResponse({ success: false, cancelled: true }); }
+  }
+  document.addEventListener("mousemove", onMove, true);
+  document.addEventListener("click", onClick, true);
+  document.addEventListener("keydown", onKey, true);
+}
+
+// ── Auto-blur: find emails / phones / card numbers on the page ─
+function findSensitiveRects() {
+  const pattern = /[\w.+-]+@[\w-]+\.[\w.]+|\b(?:\+?\d[\s-]?){10,16}\b/g;
+  const rects = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode()) && rects.length < 30) {
+    const text = node.nodeValue || "";
+    let match;
+    pattern.lastIndex = 0;
+    while ((match = pattern.exec(text))) {
+      const range = document.createRange();
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
+      const r = range.getBoundingClientRect();
+      if (r.width > 0) rects.push({ x: r.left, y: r.top, width: r.width, height: r.height,
+        kind: match[0].includes("@") ? "email" : "number" });
+    }
+  }
+  return rects;
+}
