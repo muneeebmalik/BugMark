@@ -626,3 +626,5 @@ main.layout{padding-top:44px}
 .legend-row{display:flex;gap:8px;align-items:center;margin:6px 0}
 .legend-row b{margin-left:auto}
 .trend-svg{width:100%;height:auto}
+.analytics-grid{grid-template-columns:1fr 1fr}
+.analytics-grid .panel{aspect-ratio:1;overflow:hidden}
