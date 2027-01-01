@@ -6,13 +6,21 @@
 let networkLogs = [];
 let consoleLogs = [];
 
-// Listen to every completed network request
-chrome.webRequest.onCompleted.addListener(
+// Privacy: never capture logs on sensitive sites, and strip credentials /
+// tokens from URLs before anything is stored or sent.
+const SENSITIVE_SITE = /(bank|pay|wallet|health|medical|login|auth|password)/i;
+const SECRET_RE = /(token|password|passwd|secret|api[_-]?key|authorization|cookie|session)([=:\s]+)[^&\s;]+/gi;
+const redact = (text) => String(text || "").replace(SECRET_RE, "$1$2[redacted]");
+
+// webRequest is an OPTIONAL permission: only observe when the user granted it
+// from the popup. Without it, capture/annotation still work via activeTab.
+if (chrome.webRequest?.onCompleted) chrome.webRequest.onCompleted.addListener(
   function (details) {
     if (details.tabId === -1) return; // ignore internal requests
+    if (SENSITIVE_SITE.test(details.url)) return; // banking/health/auth pages
 
     const logEntry = {
-      url:        details.url,
+      url:        redact(details.url),
       method:     details.method,
       statusCode: details.statusCode,
       timestamp:  new Date().toISOString(),
@@ -24,8 +32,7 @@ chrome.webRequest.onCompleted.addListener(
 
     chrome.storage.local.set({ networkLogs });
   },
-  { urls: ["<all_urls>"] },
-  ["responseHeaders"]
+  { urls: ["http://*/*", "https://*/*"] }
 );
 
 // Clear logs when a new page starts loading
@@ -42,7 +49,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     sendResponse({ logs: networkLogs });
   }
   if (message.type === "CONSOLE_LOG") {
-    consoleLogs.push(message.entry);
+    consoleLogs.push({ ...message.entry, message: redact(message.entry?.message || "").slice(0, 1000) });
     if (consoleLogs.length > 50) consoleLogs.shift();
     chrome.storage.local.set({ consoleLogs });
   }
@@ -70,7 +77,9 @@ async function flushQueue() {
   if (!apiUrl || !reportQueue.length) return 0;
   const remaining = [];
   let sent = 0;
+  const deadLetter = [];
   for (const report of reportQueue) {
+    if (report.nextRetryAt && Date.now() < report.nextRetryAt) { remaining.push(report); continue; }
     try {
       const res = await fetch(`${apiUrl.replace(/\/$/, "")}/api/bugs`, {
         method: "POST",
@@ -80,9 +89,16 @@ async function flushQueue() {
       });
       if (!res.ok) throw new Error(String(res.status));
       sent += 1;
-    } catch { remaining.push(report); }
+    } catch {
+      const attempts = (report.attempts || 0) + 1;
+      if (attempts >= 8) deadLetter.push({ ...report, attempts }); // give up, keep for inspection
+      else remaining.push({ ...report, attempts,
+        nextRetryAt: Date.now() + Math.min(3600_000, 30_000 * 2 ** attempts) + Math.random() * 5000 });
+    }
   }
-  await chrome.storage.local.set({ reportQueue: remaining });
+  const { deadLetterQueue = [] } = await chrome.storage.local.get(["deadLetterQueue"]);
+  await chrome.storage.local.set({ reportQueue: remaining,
+    deadLetterQueue: [...deadLetterQueue, ...deadLetter].slice(-20) });
   return sent;
 }
 chrome.runtime.onStartup.addListener(flushQueue);
@@ -143,7 +159,7 @@ async function openAnnotate(tab, screenshot, extra = {}) {
     screenshot,
     networkLogs: networkLogs.slice(),
     consoleLogs: consoleLogs.slice(),
-    pageUrl: tab.url, pageTitle: tab.title,
+    pageUrl: redact(tab.url), pageTitle: tab.title,
     timestamp: new Date().toISOString(),
     element: extra.element || null,
     sensitiveRects,
