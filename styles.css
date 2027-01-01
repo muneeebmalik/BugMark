@@ -436,3 +436,13 @@ main.layout{padding:24px 34px}
 .activity-grid .panel .rank-controls{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .msg-role{font-style:normal;background:#ede9fe;color:#5b21b6;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:700}
 .msg-time{color:#9a8fb5}
+
+/* Dashboard density fixes */
+main.layout{padding-top:34px}
+.workspace-switcher select{font-size:.88rem}
+.side-user{flex-wrap:wrap}
+.side-user button{white-space:nowrap}
+.stat{grid-template-columns:auto 1fr;align-items:center;column-gap:14px}
+.stat-icon{grid-row:span 3;margin:0}
+.stat .trend{justify-self:start}
+#urgentList .member-row,#urgentList .bug-row{min-height:0;padding:11px 14px}
