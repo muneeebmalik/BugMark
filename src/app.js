@@ -889,7 +889,16 @@
     tabs.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => {
       tabs.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      toast(btn.textContent.trim());
+      const label = btn.textContent.trim();
+      if (tabs.id === "bugTabs") {
+        const search = $("bugSearch");
+        if (search) {
+          search.value = label === "My Bugs" ? (window.BugMarkUser?.name || "") : label === "All Bugs" ? "" : label === "Project" ? "Web" : "";
+          search.dispatchEvent(new Event("input"));
+        }
+        toast(label === "Test Run" ? "Test Run: bugs verified by testers" : label === "Insights" ? "Insights: see Analytics page" : label);
+        if (label === "Insights") showPage("analytics");
+      } else toast(label);
     }));
   });
 
