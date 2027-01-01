@@ -72,3 +72,8 @@ test("smart triage: severity, hints, tags", () => {
   assert.ok(autoTags(bug).includes("payment"));
   assert.ok(rootCauseHints(bug).length >= 2);
 });
+
+test("generated bug ids are unique", () => {
+  const ids = new Set(Array.from({ length: 50 }, () => createBug({ title: "x" }, NOW).id));
+  assert.equal(ids.size, 50);
+});
