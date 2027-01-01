@@ -213,7 +213,7 @@
         <h3>Change status</h3>
         <div class="actions" style="margin-top:6px">
           ${BM.STATUSES.map((s) => `<button type="button" class="ghost" data-status="${s}" ${s === bug.status ? "disabled" : ""}>${s}</button>`).join("")}
-          <button type="button" class="ghost danger" id="deleteBugBtn">🗑️ Delete</button>
+          ${["Project Lead","Admin"].includes(window.BugMarkUser?.role) ? '<button type="button" class="ghost danger" id="deleteBugBtn">🗑️ Delete</button>' : ""}
         </div>
         <h3>Comments (${bug.comments.length})</h3>
         ${bug.comments.map((c) => `<div class="comment"><strong>${esc(c.author)}</strong> <small>${new Date(c.at).toLocaleString()}</small><br>${esc(c.text)}</div>`).join("") || '<p class="empty">No comments yet.</p>'}
@@ -226,7 +226,7 @@
         save(); renderAll();
         toast(`${bug.id} → ${btn.dataset.status}`);
       }));
-    $("deleteBugBtn").addEventListener("click", () => {
+    $("deleteBugBtn")?.addEventListener("click", () => {
       bugs = bugs.filter((b) => b.id !== bug.id);
       selectedId = null; save(); renderAll();
       toast(`${bug.id} deleted`);
@@ -409,6 +409,50 @@
   }
   $("connectApiBtn").addEventListener("click", () => syncFromApi(true));
   syncFromApi(false);
+
+  // ── Login & roles ───────────────────────────────────────────
+  const DEMO_USERS = {
+    "lead@bugmark.app": { name: "Muneeb Asif", role: "Project Lead" },
+    "dev@bugmark.app": { name: "Ali Raza", role: "Developer" },
+    "tester@bugmark.app": { name: "Fatima Noor", role: "Tester" },
+    "admin@bugmark.app": { name: "Admin", role: "Admin" },
+  };
+  window.BugMarkUser = JSON.parse(localStorage.getItem("bugmark-user") || "null");
+  function applyUser() {
+    const user = window.BugMarkUser;
+    $("loginOverlay").classList.toggle("hidden", Boolean(user));
+    if (user) {
+      $("sideUser").innerHTML = `<span class="avatar">${user.name.split(" ").map((w) => w[0]).join("")}</span>
+        <span><strong>${user.name}</strong><small><span class="role-badge">${user.role}</span>
+        <a href="#" id="logoutLink" style="color:#c4b5fd">Log out</a></small></span>`;
+      $("logoutLink").addEventListener("click", (e) => {
+        e.preventDefault();
+        localStorage.removeItem("bugmark-user");
+        window.BugMarkUser = null;
+        applyUser();
+      });
+      document.querySelector('[data-nav="report"]').style.display =
+        user.role === "Developer" ? "none" : "";
+      renderAll();
+    }
+  }
+  function signIn(email, password) {
+    const user = DEMO_USERS[email.trim().toLowerCase()];
+    if (!user || password !== "demo123") {
+      $("loginError").textContent = "Invalid email or password. Use a demo account below.";
+      return;
+    }
+    window.BugMarkUser = { email, ...user };
+    localStorage.setItem("bugmark-user", JSON.stringify(window.BugMarkUser));
+    applyUser();
+    toast(`Welcome, ${user.name} (${user.role})`);
+  }
+  $("loginBtn").addEventListener("click", () =>
+    signIn($("loginEmail").value, $("loginPassword").value));
+  $("demoBtn").addEventListener("click", () => signIn("lead@bugmark.app", "demo123"));
+  document.querySelectorAll("[data-demo]").forEach((btn) =>
+    btn.addEventListener("click", () => signIn(btn.dataset.demo, "demo123")));
+  applyUser();
 
   showPage(location.hash.slice(1) || "dashboard", false);
 })();

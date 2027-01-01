@@ -8,28 +8,47 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=4" />
+    <link rel="stylesheet" href="styles.css?v=5" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#141433" />
   </head>
   <body>
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+      <img src="icon.svg" alt="BugMark" width="72" height="72" style="border-radius:18px" />
+      <h2>Welcome to BugMark</h2>
+      <p>Sign in to your workspace. Each role sees only what it should.</p>
+      <label>Email <input id="loginEmail" type="email" value="lead@bugmark.app" /></label>
+      <label>Password <input id="loginPassword" type="password" value="demo123" /></label>
+      <button id="loginBtn" type="button">Sign in</button>
+      <button id="demoBtn" type="button" class="ghost">Try demo (Project Lead)</button>
+      <div class="demo-accounts">
+        <strong>Demo accounts</strong> <span>(password: demo123)</span>
+        <button type="button" data-demo="lead@bugmark.app">👑 Project Lead</button>
+        <button type="button" data-demo="dev@bugmark.app">💻 Developer</button>
+        <button type="button" data-demo="tester@bugmark.app">🧪 Tester</button>
+        <button type="button" data-demo="admin@bugmark.app">🛡️ Admin</button>
+      </div>
+      <p class="note" id="loginError"></p>
+    </div>
+  </div>
     <header class="hero">
       <div class="hero-glow" aria-hidden="true"></div>
       <div class="wrap">
         <div class="hero-top">
-          <p class="eyebrow"><span class="logo-mark">🐛</span> BugMark</p>
+          <p class="eyebrow"><img class="logo-img" src="icon.svg" alt="BugMark logo" width="40" height="40" /> BugMark</p>
           <button id="themeBtn" type="button" class="theme-btn">🌙 Dark</button>
         </div>
         <h1>Good morning, Muneeb</h1><p class="lede" style="margin-bottom:2px"><strong>Find it. Track it. Fix it.</strong></p>
         <p class="lede">A web bug reporting tool with project management: severity and SLA tracking, urgency scoring, duplicate detection, a kanban board, and analytics — built for software teams.</p>
         <nav class="side-nav" aria-label="Dashboard">
           <a href="#dashboard" data-nav="dashboard">🏠 Dashboard</a>
-          <a href="#bugs" data-nav="bugs">🐛 Bugs</a>
+          <a href="#bugs" data-nav="bugs">📍 Bugs</a>
           <a href="#report" data-nav="report">➕ Report</a>
           <a href="#board" data-nav="board">📋 Board</a>
           <a href="#analytics" data-nav="analytics">📊 Analytics</a>
         </nav>
-        <div class="side-user"><span class="avatar">MA</span><span><strong>Muneeb Asif</strong><small>Product Lead</small></span></div>
+        <div class="side-user" id="sideUser"><span class="avatar">MA</span><span><strong>Muneeb Asif</strong><small>Product Lead</small></span></div>
         <div class="hero-pills" aria-hidden="true">
           <span>🐛 Bug tracking</span><span>⏰ SLA alerts</span><span>🔁 Duplicate detection</span><span>📋 Kanban board</span><span>📊 Analytics</span>
         </div>
@@ -145,11 +164,11 @@
     </footer>
 
     <nav class="dock" aria-label="Pages">
-      <a href="#dashboard" data-nav="dashboard">🏠 Home</a><a href="#bugs" data-nav="bugs">🐛 Bugs</a><a href="#report" data-nav="report">➕ Report</a><a href="#board" data-nav="board">📋 Board</a><a href="#analytics" data-nav="analytics">📊 Stats</a>
+      <a href="#dashboard" data-nav="dashboard">🏠 Home</a><a href="#bugs" data-nav="bugs">📍 Bugs</a><a href="#report" data-nav="report">➕ Report</a><a href="#board" data-nav="board">📋 Board</a><a href="#analytics" data-nav="analytics">📊 Stats</a>
     </nav>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="src/bugmark.js?v=2"></script>
-    <script src="src/app.js?v=3"></script>
+    <script src="src/app.js?v=4"></script>
   </body>
 </html>
