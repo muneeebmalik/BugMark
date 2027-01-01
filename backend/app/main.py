@@ -7,11 +7,10 @@ import json
 import logging
 import os
 import re
-import sqlite3
 import secrets
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,10 +18,19 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from . import db
 from .auth import create_token, hash_password, verify_password, verify_token
-from .engine import (PRIORITIES, SEVERITIES, STATUSES, enrich,
-                     find_duplicates, integrity_errors, root_cause_hints,
-                     slug_id, stats, suggest_severity,
-                     workspace_for_project)
+from .engine import (
+    PRIORITIES,
+    SEVERITIES,
+    STATUSES,
+    enrich,
+    find_duplicates,
+    integrity_errors,
+    root_cause_hints,
+    slug_id,
+    stats,
+    suggest_severity,
+    workspace_for_project,
+)
 
 # Payload caps: extension screenshots/videos are data URLs, so cap generously
 # but finitely — an unbounded string is a memory/DoS vector.
@@ -271,7 +279,7 @@ def create_bug(payload: BugIn, request: Request,
         return {"id": "BUG-GUEST", "trackingId": "BUG-GUEST", "status": "Inbox",
                 "suggestedSeverity": "Medium", "rootCauseHints": [],
                 "possibleDuplicates": []}
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     data = payload.model_dump()
     data.pop("website", None)
     data = _normalize_relations(data)
@@ -356,7 +364,7 @@ def patch_bug(bug_id: str, patch: BugPatch, user: dict = Depends(current_user)) 
     bug = _normalize_relations(bug)
     bug["version"] = bug.get("version", 1) + 1
     _validate(bug)
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     bug["updatedAt"] = now
     if bug["status"] in ("Resolved", "Closed") and not bug.get("resolvedAt"):
         bug["resolvedAt"] = now
@@ -377,8 +385,8 @@ def add_comment(bug_id: str, comment: CommentIn, user: dict = Depends(current_us
     # Author comes from the JWT, never from the client (spoof-proof).
     bug.setdefault("comments", []).append(
         {"author": user.get("name") or user["sub"], "text": comment.text,
-         "at": datetime.now(timezone.utc).isoformat()})
-    bug["updatedAt"] = datetime.now(timezone.utc).isoformat()
+         "at": datetime.now(UTC).isoformat()})
+    bug["updatedAt"] = datetime.now(UTC).isoformat()
     bug["version"] = bug.get("version", 1) + 1
     return enrich(db.update_bug(bug))
 
@@ -407,14 +415,14 @@ def register(payload: AuthIn, request: Request) -> dict:
     if "@" not in email:
         raise HTTPException(422, "Valid email required")
     if db.get_user(email):
-        raise HTTPException(409, "Account already exists")
+        raise HTTPException(409, "Account already exists") from None
     user = {"email": email, "name": payload.name or email.split("@")[0],
             "role": "member", "tokenVersion": 0,
             "passwordHash": hash_password(payload.password)}
     try:
         db.create_user(user)
     except Exception:
-        raise HTTPException(409, "Account already exists")
+        raise HTTPException(409, "Account already exists") from None
     return {"token": create_token(user["email"], user["role"], token_version=0),
             "email": user["email"], "name": user["name"], "role": user["role"]}
 

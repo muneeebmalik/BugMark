@@ -1,8 +1,8 @@
 """BugMark engine: urgency, SLA, duplicate detection, statistics."""
 
 import re
-from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 Bug = dict[str, Any]  # payload shape mirrors src/bugmark.js @typedef Bug
 
@@ -27,7 +27,7 @@ def slug_id(name: str) -> str:
     return slug.strip("-") or "general"
 
 
-def workspace_for_project(project: str) -> Optional[str]:
+def workspace_for_project(project: str) -> str | None:
     for ws, projects in WORKSPACE_PROJECTS.items():
         if project in projects:
             return ws
@@ -76,23 +76,23 @@ def is_open(bug: Bug) -> bool:
     return bug.get("status") not in ("Resolved", "Closed")
 
 
-def age_hours(bug: Bug, now: Optional[datetime] = None) -> float:
-    now = now or datetime.now(timezone.utc)
+def age_hours(bug: Bug, now: datetime | None = None) -> float:
+    now = now or datetime.now(UTC)
     return max(0.0, (now - _parse_dt(bug["createdAt"])).total_seconds() / 3600)
 
 
-def sla_age_hours(bug: Bug, now: Optional[datetime] = None, business_hours: bool = False) -> float:
-    now = now or datetime.now(timezone.utc)
+def sla_age_hours(bug: Bug, now: datetime | None = None, business_hours: bool = False) -> float:
+    now = now or datetime.now(UTC)
     if business_hours:
         return business_hours_between(_parse_dt(bug["createdAt"]), now)
     return age_hours(bug, now)
 
 
-def is_overdue(bug: Bug, now: Optional[datetime] = None, business_hours: bool = False) -> bool:
+def is_overdue(bug: Bug, now: datetime | None = None, business_hours: bool = False) -> bool:
     return is_open(bug) and sla_age_hours(bug, now, business_hours) > SLA_HOURS[bug["severity"]]
 
 
-def urgency_score(bug: Bug, now: Optional[datetime] = None, business_hours: bool = False) -> int:
+def urgency_score(bug: Bug, now: datetime | None = None, business_hours: bool = False) -> int:
     if not is_open(bug):
         return 0
     sla_ratio = min(1.5, sla_age_hours(bug, now, business_hours) / SLA_HOURS[bug["severity"]])
@@ -119,11 +119,11 @@ def find_duplicates(candidate: Bug, bugs: list[Bug], threshold: int = 25) -> lis
                   key=lambda e: e["score"], reverse=True)
 
 
-def enrich(bug: Bug, now: Optional[datetime] = None) -> Bug:
+def enrich(bug: Bug, now: datetime | None = None) -> Bug:
     return {**bug, "urgency": urgency_score(bug, now), "overdue": is_overdue(bug, now)}
 
 
-def stats(bugs: list[Bug], now: Optional[datetime] = None) -> dict:
+def stats(bugs: list[Bug], now: datetime | None = None) -> dict:
     by_status = {s: 0 for s in STATUSES}
     by_severity = {s: 0 for s in SEVERITIES}
     by_project, by_assignee, resolved_hours = {}, {}, []
@@ -153,7 +153,7 @@ def stats(bugs: list[Bug], now: Optional[datetime] = None) -> dict:
 
 def suggest_severity(bug: Bug) -> str:
     logs = bug.get("networkLogs") or []
-    server_errors = sum(1 for l in logs if (l.get("statusCode") or 0) >= 500)
+    server_errors = sum(1 for log in logs if (log.get("statusCode") or 0) >= 500)
     text = f"{bug.get('title','')} {bug.get('description','')} {bug.get('pageUrl','')}".lower()
     if server_errors >= 2 or any(w in text for w in ("payment", "checkout", "crash", "security")):
         return "Critical"
@@ -166,7 +166,7 @@ def suggest_severity(bug: Bug) -> str:
 
 def root_cause_hints(bug: Bug) -> list[str]:
     hints, logs = [], bug.get("networkLogs") or []
-    codes = [l.get("statusCode") or 0 for l in logs]
+    codes = [log.get("statusCode") or 0 for log in logs]
     if any(c >= 500 for c in codes):
         hints.append("Server errors (5xx) in network logs — likely a backend issue.")
     if 404 in codes:
