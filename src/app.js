@@ -740,19 +740,24 @@
   $("globalSearch")?.addEventListener("input", (e) => renderSearch(e.target.value));
 
   const MESSAGES = [
-    ["Ali Raza", "Login crash fix is in review, please test @Fatima"],
-    ["Fatima Noor", "Verified on staging ✓ moving to Resolved"],
-    ["Muneeb Asif", "Checkout bug is top priority today team"],
+    ["Marcus Lee", "CS", "09:41", "Report CSV export now includes all 12 columns — ready to share with the client."],
+    ["Ali Raza", "Developer", "09:44", "Login crash fix is in review, please test @Fatima"],
+    ["Fatima Noor", "Tester", "09:52", "Verified on staging ✓ moving BUG-101 to Resolved"],
+    ["Muneeb Asif", "Project Lead", "10:03", "Checkout bug is top priority today team — SLA ends in 5h"],
+    ["Ayesha Khan", "Tester", "10:15", "New guest report came in from the website, triaged as High"],
   ];
   function renderMessages() {
-    $("messageThread").innerHTML = MESSAGES.map(([who, text]) =>
-      `<div class="message">${avatarFor(who)}<span><strong>${who}</strong><p>${esc(text)}</p></span></div>`).join("");
+    $("messageThread").innerHTML = MESSAGES.map(([who, role, time, text]) =>
+      `<div class="message">${avatarFor(who)}<span>
+        <strong>${who}</strong> <em class="msg-role">${role}</em> <small class="msg-time">${time}</small>
+        <p>${esc(text)}</p></span></div>`).join("");
+    $("messageThread").scrollTop = $("messageThread").scrollHeight;
   }
   renderMessages();
   $("sendMessageBtn")?.addEventListener("click", () => {
     const text = $("messageInput").value.trim();
     if (!text) return;
-    MESSAGES.push([window.BugMarkUser?.name || "Muneeb Asif", text]);
+    MESSAGES.push([window.BugMarkUser?.name || "Muneeb Asif", window.BugMarkUser?.role || "Project Lead", new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}), text]);
     $("messageInput").value = "";
     renderMessages();
     toast("Message sent to team");

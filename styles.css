@@ -434,3 +434,5 @@ main.layout{padding:24px 34px}
 .activity-grid .panel{display:flex;flex-direction:column;height:560px}
 .message-thread{flex:1;overflow-y:auto;padding-right:6px;align-content:start}
 .activity-grid .panel .rank-controls{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.msg-role{font-style:normal;background:#ede9fe;color:#5b21b6;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:700}
+.msg-time{color:#9a8fb5}
