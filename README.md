@@ -9,15 +9,9 @@ console errors — and send it straight into a team dashboard for triage.
 
 [![CI](https://github.com/muneeebmalik/BugMark/actions/workflows/ci.yml/badge.svg)](https://github.com/muneeebmalik/BugMark/actions/workflows/ci.yml)
 
-## Screenshots
+## Screenshot
 
-Open the live demo pages (screenshots auto-generate from the live site):
-
-- [Dashboard](https://muneeebmalik.github.io/BugMark/?demo=1#dashboard)
-- [My Bugs](https://muneeebmalik.github.io/BugMark/?demo=1#bugs)
-- [Analytics](https://muneeebmalik.github.io/BugMark/?demo=1#analytics)
-- [Projects & Workspaces](https://muneeebmalik.github.io/BugMark/?demo=1#projects)
-- [Kanban board](https://muneeebmalik.github.io/BugMark/?demo=1#board)
+![BugMark dashboard](https://api.microlink.io?url=https%3A%2F%2Fmuneeebmalik.github.io%2FBugMark%2F&screenshot=true&meta=false&embed=screenshot.url)
 
 ## How it works
 
