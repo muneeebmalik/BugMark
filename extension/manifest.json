@@ -1,17 +1,13 @@
 {
   "manifest_version": 3,
   "name": "BugMark",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Capture, annotate, and report bugs directly from your browser \u2014 with network and console logs.",
   "permissions": [
     "activeTab",
     "scripting",
     "storage",
-    "tabs",
-    "webRequest"
-  ],
-  "host_permissions": [
-    "<all_urls>"
+    "tabs"
   ],
   "background": {
     "service_worker": "background.js"
@@ -27,24 +23,14 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
   "web_accessible_resources": [
     {
       "resources": [
         "page-hook.js"
       ],
       "matches": [
-        "<all_urls>"
+        "http://*/*",
+        "https://*/*"
       ]
     }
   ],
@@ -55,5 +41,12 @@
       },
       "description": "Open BugMark"
     }
-  }
+  },
+  "optional_permissions": [
+    "webRequest"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ]
 }
