@@ -1,3 +1,8 @@
+/* BugMark dashboard stylesheet.
+   NOTE: this file grew in themed layers (glass -> sidebar -> Preview-3 purple).
+   Later blocks intentionally override earlier ones; do not reorder casually.
+   Exact duplicate rules were removed 2027-01-01 (audit cleanup). A full
+   rewrite into components is tracked in AUDIT_SENIOR.md (P2). */
 :root{
   --bg:#eef2f7;--ink:#16233a;--muted:#5a6b84;--blue:#2456a6;--blue-dark:#1e3a5f;
   --teal:#0e9f8a;--gold:#e0a83c;--line:rgba(30,58,95,.14);--danger:#b3261e;
@@ -300,7 +305,6 @@ canvas{max-height:320px}
 [data-theme="dark"] .bug-row,[data-theme="dark"] .board-card,[data-theme="dark"] .recent-item{
   background:#1d1d47;border-color:rgba(255,255,255,.1);color:#eceaf7}
 [data-theme="dark"] .board-col{background:#12122f;border-color:rgba(255,255,255,.1)}
-[data-theme="dark"] .stat b{color:#c4b5fd}
 [data-theme="dark"] .smart-panel{background:#241254;border-color:#4c2a9e;color:#eceaf7}
 [data-theme="dark"] table{color:#eceaf7}
 [data-theme="dark"] .footer{color:#8b8bb5}
@@ -617,7 +621,6 @@ main.layout{padding-top:44px}
 .vcol small{font-size:.72rem;color:#666;text-align:center}
 #analytics .grid-3{grid-template-columns:repeat(3,minmax(0,340px));justify-content:start}
 #analytics .panel{aspect-ratio:1;min-height:0;overflow:hidden}
-.vchart{height:190px}
 .analytics-grid{display:grid;grid-template-columns:1fr 1.6fr;gap:16px;margin:16px 0}
 .panel.square{aspect-ratio:1}
 .donut{width:190px;height:190px;border-radius:50%;margin:14px auto;display:grid;place-items:center}
