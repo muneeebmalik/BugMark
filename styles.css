@@ -606,3 +606,8 @@ main.layout{padding-top:44px}
 .hero::-webkit-scrollbar-track{background:transparent}
 .hero{position:fixed;top:0;left:0;height:100vh;overflow-y:scroll}
 .hero .wrap{overflow:visible}
+#analytics .panel{aspect-ratio:auto}
+#analytics .chart-bars .bar-fill{border-radius:4px}
+#analytics .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#analytics .panel{min-height:280px}
+.heat-sq{aspect-ratio:1!important}
