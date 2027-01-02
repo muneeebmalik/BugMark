@@ -176,13 +176,18 @@ function filterBugs(bugs, { query = "", status = "", severity = "", project = ""
     (!severity || bug.severity === severity) &&
     (!project || bug.project === project) &&
     (!assignee || bug.assignee === assignee));
-  const by = {
-    urgency: (a, b) => urgencyScore(b, now) - urgencyScore(a, now),
-    newest: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
-    oldest: (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
-    severity: (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity),
-  };
-  return result.sort(by[sort] || by.urgency);
+  // Score each bug once instead of inside every sort comparison,
+  // urgency in particular walks business hours each time it runs.
+  const keyOf = {
+    urgency: (bug) => -urgencyScore(bug, now),
+    newest: (bug) => -new Date(bug.createdAt),
+    oldest: (bug) => new Date(bug.createdAt).getTime(),
+    severity: (bug) => SEVERITIES.indexOf(bug.severity),
+  }[sort] || ((bug) => -urgencyScore(bug, now));
+  return result
+    .map((bug) => ({ bug, key: keyOf(bug) }))
+    .sort((a, b) => a.key - b.key)
+    .map((entry) => entry.bug);
 }
 
 function stats(bugs, now = new Date()) {
@@ -191,22 +196,27 @@ function stats(bugs, now = new Date()) {
   const byProject = {};
   const byAssignee = {};
   let overdue = 0;
+  let open = 0;
+  let criticalOpen = 0;
   const resolvedHours = [];
   for (const bug of bugs) {
     byStatus[bug.status] = (byStatus[bug.status] || 0) + 1;
     bySeverity[bug.severity] = (bySeverity[bug.severity] || 0) + 1;
     byProject[bug.project] = (byProject[bug.project] || 0) + 1;
-    if (isOpen(bug)) byAssignee[bug.assignee] = (byAssignee[bug.assignee] || 0) + 1;
+    if (isOpen(bug)) {
+      open += 1;
+      byAssignee[bug.assignee] = (byAssignee[bug.assignee] || 0) + 1;
+      if (bug.severity === "Critical") criticalOpen += 1;
+    }
     if (isOverdue(bug, now)) overdue += 1;
     if (bug.resolvedAt) resolvedHours.push((new Date(bug.resolvedAt) - new Date(bug.createdAt)) / 36e5);
   }
-  const open = bugs.filter(isOpen).length;
   return {
     total: bugs.length,
     open,
     resolved: bugs.length - open,
     overdue,
-    criticalOpen: bugs.filter((b) => isOpen(b) && b.severity === "Critical").length,
+    criticalOpen,
     resolutionRate: bugs.length ? Math.round(((bugs.length - open) / bugs.length) * 100) : 0,
     avgResolutionHours: resolvedHours.length
       ? Math.round(resolvedHours.reduce((a, b) => a + b, 0) / resolvedHours.length) : null,
