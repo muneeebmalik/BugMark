@@ -2,226 +2,145 @@
 
 <img src="icon.svg" alt="BugMark logo" width="72" height="72" />
 
-BugMark is a full-stack bug reporting platform that helps teams capture
-visual bug reports with complete technical evidence, triage them
-intelligently, and track them to resolution in one workspace. It brings a
-Chrome extension, a team dashboard, and a secure backend together so a bug
-report arrives with everything a developer needs to reproduce and fix it.
+Our final year project started with a familiar annoyance. Someone on the
+team would say "the button does not work", and the rest of us would spend
+half an hour trying to reproduce a bug we could not see. No screenshot. No
+browser details. No idea what the network request returned.
 
-**Find it, track it, fix it.**
+BugMark is our answer to that. A Chrome extension captures the bug where it
+happens, attaches the technical evidence automatically, and sends it to a
+team dashboard where it can be triaged and tracked until it is fixed.
 
-**[▶ Live dashboard demo](https://muneeebmalik.github.io/BugMark/?demo=1)**
+**[Open the live dashboard demo](https://muneeebmalik.github.io/BugMark/?demo=1)**
 
 [![CI](https://github.com/muneeebmalik/BugMark/actions/workflows/ci.yml/badge.svg)](https://github.com/muneeebmalik/BugMark/actions/workflows/ci.yml)
 
-## Table of Contents
+## How the pieces fit together
 
-1. [Explore the screenshots](#product-tour)
-2. [See the engineering](#engineering-highlights)
-3. [Live demo](https://muneeebmalik.github.io/BugMark/?demo=1)
-4. [Source code](https://github.com/muneeebmalik/BugMark)
-5. [About the authors](#about-the-authors)
+There are three parts. The extension is what a tester touches. The
+dashboard is where the team works. A FastAPI backend sits between them
+with JWT auth, role checks, and storage in MongoDB or SQLite.
 
-## The problem it addresses
+```mermaid
+flowchart LR
+    Tester --> Extension[Chrome extension MV3]
+    Extension --> API[FastAPI backend]
+    Dashboard[Team dashboard] --> API
+    Guest[Guest reporter] --> API
+    API --> DB[(MongoDB / SQLite)]
+```
 
-Bug reports are often incomplete. A message like "the button does not work"
-arrives without a screenshot, without browser details, and without the
-network or console errors that caused it. Developers then spend time
-reproducing an issue they cannot see. BugMark connects those needs through a
-shared workflow: capture the bug where it happens, attach the evidence
-automatically, triage it with smart suggestions, and track it to resolution
-from the same underlying report.
+A report moves through a simple lifecycle: New, Triaged, In Progress,
+Resolved, Closed. The dashboard suggests severity and an assignee when a
+report lands, flags likely duplicates, and starts an SLA clock based on
+severity. Those suggestions come from rules in the engine, not from a
+model, so they are easy to inspect and argue with.
 
-## What users can do
+## Capturing a bug
 
-| Capability | What it delivers |
-| --- | --- |
-| **Visual capture** | Capture the visible tab, a selected area, the full page, a single element, or a short video recording. |
-| **Annotation** | Mark the exact problem with pen, arrow, box, and text tools, and blur sensitive information before submitting. |
-| **Automatic evidence** | Every report carries network logs, console logs, page URL, and environment details captured at the moment of failure. |
-| **Smart triage** | Severity, assignee, and root-cause suggestions, duplicate detection, urgency scoring, and SLA tracking. |
-| **Team workspace** | Workspaces, projects, board, analytics, calendar, sprint view, and weekly reports for the whole team. |
-| **Guest reporting** | Anyone can report a bug through a public link without an account, with spam protection and a tracking ID. |
+The extension can grab the visible tab, a selected area, the full page, a
+single element, or a short video. After capture you annotate the image
+with pen, arrow, box, or text tools. There is a blur tool for hiding
+private data before you submit, and an auto-blur pass for common sensitive
+fields.
 
-## A complete reporting workflow
+While you work, the extension keeps a bounded buffer of network requests
+and console output. That buffer travels with the report, along with the
+page URL and environment details. If you are offline, the report goes into
+a queue with retry and backoff instead of being lost. Permissions are
+requested when capture starts, not at install time, and known sensitive
+sites are skipped.
 
-1. **Capture.** Click the extension and capture the tab, an area, the full
-   page, an element, or a video.
-2. **Annotate.** Draw on the screenshot, blur private data, and describe the
-   issue.
-3. **Submit.** The report is sent with network and console evidence, or
-   queued offline and delivered when the connection returns.
-4. **Triage.** The dashboard suggests severity and assignee, flags
-   duplicates, and starts the SLA clock.
-5. **Fix and track.** The team moves the bug across the board, comments, and
-   resolves it with full history.
+Guests do not need an account. A public link lets anyone file a report,
+with spam protection and a tracking ID so they can follow up.
 
-## Product tour
+## The dashboard
 
-Click any screenshot to open the live project.
+[![BugMark dashboard](docs/screenshots/dashboard.jpg)](https://muneeebmalik.github.io/BugMark/?demo=1#dashboard)
 
-### 1. Chrome extension
+Workspaces contain projects, projects contain bugs. Clicking a workspace
+opens its projects, clicking a project opens its team and numbers. There
+is a drag and drop board, a calendar, a sprint view, and weekly reports.
 
-Capture and annotation happen inside the browser, where the bug was found.
+[![BugMark analytics](docs/screenshots/analytics.jpg)](https://muneeebmalik.github.io/BugMark/?demo=1#analytics)
+
+Analytics are computed from the stored reports: severity mix, weekly
+trend, workload per member, SLA performance. Sample data is labelled and
+can be hidden or cleared, because demo numbers mixed into real ones would
+make every chart a lie.
+
+[![BugMark My Bugs](docs/screenshots/bugs.jpg)](https://muneeebmalik.github.io/BugMark/?demo=1#bugs)
+
+The extension itself looks like this:
 
 [![BugMark extension popup and annotation editor](docs/extension-showcase.svg)](https://muneeebmalik.github.io/BugMark/extension/popup.html)
 
-*Left: the extension popup — capture the tab, select an area, capture the
-full page, pick an element, or record a 30-second video (or press
-`Ctrl+Shift+B` anywhere). Right: the annotation editor — mark the captured
-screenshot with pen, blur, arrow, box and text, add a title and priority,
-and submit; network logs, console errors and browser/OS info attach
-automatically. (Showcase illustration of the extension UI; click to open
-the real popup page, or see the [annotation editor](https://muneeebmalik.github.io/BugMark/extension/annotate.html).)*
+That image is an illustration of the popup and annotation editor. Click it
+to open the real popup page.
 
-### 2. Overview dashboard
+## Engineering notes
 
-A central workspace for bug activity, workspaces, projects, and team
-workload.
+The triage engine in `src/bugmark.js` is plain functions with no UI
+dependency, which makes it straightforward to test. It handles urgency
+scoring, SLA maths including business hours, duplicate detection by text
+similarity, and the severity and assignee suggestions. The backend carries
+a Python port of the same engine so API responses match what the dashboard
+shows.
 
-[![BugMark dashboard](docs/screenshots/dashboard.jpg)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#dashboard)
+On the backend side: JWT auth with pinned algorithm, PBKDF2 password
+hashing, role-based authorization, rate limits, and payload caps. Guest
+and extension submissions are validated before they touch storage.
 
-*Team dashboard: KPI cards, bug heatmap, workspace list with bug counts,
-recent bugs and activity. Click a workspace to see its projects, click a
-project for its team, bugs reported and % finished.*
+The dashboard is vanilla JavaScript split into modules under
+`src/modules/`, concatenated into `src/app.js` by a small build script. It
+has a theme toggle, keyboard shortcuts (Ctrl+K search), and an Urdu RTL
+mode. Every push runs frontend tests, backend tests with a coverage gate,
+linting, and a browser smoke test in GitHub Actions.
 
-### 3. Analytics
+One limitation worth stating: the live demo is a static build. The demo login
+accounts exist so you can explore the interface. Real authentication is
+the backend JWT API, which is not deployed for the public demo.
 
-Severity, trend, workload, and SLA performance computed from real report
-data.
+## Stack
 
-[![BugMark analytics](docs/screenshots/analytics.jpg)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#analytics)
+JavaScript and HTML/CSS on the front. Chrome Manifest V3 for the
+extension. Python with FastAPI and Pydantic for the API. MongoDB or
+SQLite for storage. Docker, GitHub Actions, and GitHub Pages for delivery.
 
-*Analytics in square chart boxes: status donut, severity by project,
-weekly bug trend, workload and key insights computed from the bug data.*
-
-### 4. My Bugs
-
-Every bug assigned to you, with status, priority, and due dates.
-
-[![BugMark My Bugs](docs/screenshots/bugs.jpg)](https://muneeebmalik.github.io/BugMark/?demo=1&v=49#bugs)
-
-*Bug list with search, filters and tabs; open any bug for its annotated
-screenshot, network/console logs, comments and smart-triage suggestions.*
-
-## Engineering highlights
-
-### Evidence captured at the source
-
-The extension records network requests and console output in a bounded
-buffer and attaches them to the report. Sensitive sites are skipped,
-secrets are redacted, and permissions are requested only when capture
-starts.
-
-### Reports grounded in evidence
-
-Analytics, SLA figures, and sprint progress are computed from stored report
-events. Sample data is clearly labelled and can be hidden or cleared, so
-real numbers are never mixed with demo numbers.
-
-### Controlled, secure backend
-
-FastAPI handles authenticated requests with JWT, role-based authorization,
-rate limits, payload caps, and structured logging. Guest and extension
-submissions are validated and spam-protected.
-
-### Product interface and repeatable delivery
-
-The dashboard is a full-window workspace with a professional theme toggle,
-keyboard shortcuts, drag-and-drop board, and Urdu RTL support. Every push
-runs unit tests, backend tests with a coverage gate, linting, and a real
-browser smoke test in GitHub Actions.
-
-## Architecture at a glance
-
-```mermaid
-flowchart LR
-    User[Tester] --> Extension[Chrome Extension MV3]
-    Extension --> API[FastAPI Backend]
-    Dashboard[Team Dashboard] --> API
-    Guest[Guest Reporter] --> API
-    API --> DB[(MongoDB / SQLite)]
-    API --> Engine[Smart Triage Engine]
-```
-
-### Bug lifecycle
-
-```mermaid
-flowchart LR
-    New --> Triaged --> InProgress[In Progress] --> Resolved --> Closed
-```
-
-### Capture flow
-
-```mermaid
-flowchart LR
-    Capture[Screenshot / Video] --> Annotate[Annotate + Blur]
-    Annotate --> Evidence[Network + Console Logs]
-    Evidence --> Submit[Submit Report]
-    Submit --> Inbox[Dashboard Inbox]
-```
-
-## Technology stack
-
-| Area | Technologies |
-| --- | --- |
-| Frontend | JavaScript, HTML/CSS |
-| Extension | Chrome Manifest V3 |
-| API | Python, FastAPI, Pydantic |
-| Database | MongoDB / SQLite |
-| Deployment and automation | Docker, GitHub Actions, GitHub Pages |
-
-## What this project demonstrates
-
-| Skill area | Concrete work in the repository |
-| --- | --- |
-| **Full-stack development** | Extension, dashboard, authenticated APIs, and persisted reports. |
-| **Backend system design** | Authorization model, offline queue, sync, and data integrity checks. |
-| **Security engineering** | Least-privilege permissions, secret redaction, rate limiting, and XSS protection. |
-| **Product thinking** | Guest reporting, smart triage, SLA tracking, and team analytics. |
-| **Delivery and maintainability** | Modular code, automated tests, linting, and CI on every push. |
-
-## About the authors
-
-BugMark is the final year project of Muhammad Hashir, Muneeb Asif, and
-Umar Ijaz, supervised by Ms. Malaika Pasha at IISAT Gujranwala.
-
-## Run locally
+## Running it locally
 
 ```bash
 # Dashboard
-npm start                 # http://localhost:8000
-npm test                  # 18 tests
-npm run build             # rebuild src/app.js from src/modules/
+npm start
+npm test
+npm run build
 
 # Backend
 cd backend
-pip install -r requirements.txt   # pinned; requirements-dev.txt adds tests/lint
-uvicorn app.main:app --reload --port 8000    # docs at /docs
-
-# Extension
-# 1. Open chrome://extensions, enable Developer mode
-# 2. "Load unpacked" → select the extension/ folder
-# 3. In the popup, set API URL to http://localhost:8000
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
 ```
 
-## Project structure
+For the extension, open chrome://extensions, turn on Developer mode,
+choose "Load unpacked", and select the `extension/` folder. Set the API
+URL in the popup to your backend address.
+
+## Layout of the repo
 
 ```
-extension/          Chrome extension (original FYP code, extended)
-index.html          Dashboard (GitHub Pages)
-src/bugmark.js      Engine: urgency, SLA, duplicates, smart triage
-src/app.js          Dashboard UI
-backend/app/        FastAPI API, JWT auth, MongoDB/SQLite storage
-tests/              Engine unit tests
-docs/               Architecture notes and screenshots
-.env.example        Backend environment variables (placeholders)
-LICENSE             MIT license
+extension/       Chrome extension
+index.html       Dashboard entry (GitHub Pages)
+src/bugmark.js   Triage engine
+src/modules/     Dashboard source modules
+src/app.js       Built bundle, edit the modules instead
+backend/app/     FastAPI API and storage
+tests/           Engine tests
+docs/            Screenshots and notes
 ```
 
-Demo login accounts are for exploring the static demo only; real auth is
-the backend JWT API.
+## Who built it
 
-## License
+BugMark is the final year project of Muhammad Hashir, Muneeb Asif, and
+Umar Ijaz at IISAT Gujranwala, supervised by Ms. Malaika Pasha.
 
-MIT — see [LICENSE](LICENSE).
+MIT licensed. See [LICENSE](LICENSE).
