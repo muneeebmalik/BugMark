@@ -17,14 +17,22 @@ import time
 _log = logging.getLogger("bugmark.auth")
 _env = os.environ.get("BUGMARK_ENV", "development").strip().lower()
 SECRET = os.environ.get("BUGMARK_SECRET", "")
+if SECRET and len(SECRET) < 32:
+    raise RuntimeError("BUGMARK_SECRET must be at least 32 characters")
 if _env in ("prod", "production"):
-    if len(SECRET) < 32:
+    if not SECRET:
         raise RuntimeError(
             "BUGMARK_SECRET must be set to at least 32 characters in production")
 elif not SECRET:
-    SECRET = "dev-only-insecure-secret-do-not-use-in-production"
-    _log.warning("BUGMARK_SECRET is not set; using insecure development secret. "
-                 "Set BUGMARK_SECRET (>=32 chars) and BUGMARK_ENV=production in prod.")
+    # Never fall back to a known string: the Docker image used to ship
+    # without BUGMARK_ENV=production, so anyone who had read this file
+    # could forge a token for any account. A per-process random secret
+    # keeps local dev working and is useless to an attacker; tokens
+    # simply stop verifying when the process restarts.
+    SECRET = secrets.token_hex(32)
+    _log.warning("BUGMARK_SECRET is not set; using a random per-process "
+                 "secret. Tokens will not survive a restart. Set "
+                 "BUGMARK_SECRET (>=32 chars) for anything real.")
 
 ISSUER = "bugmark-api"
 AUDIENCE = "bugmark-dashboard"
