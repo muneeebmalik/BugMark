@@ -64,7 +64,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="BugMark API",
               description="Web bug reporting tool with project management.",
-              version="1.2.0", lifespan=lifespan)
+              version="1.3.1", lifespan=lifespan)
 _cors = [o.strip() for o in os.environ.get(
     "BUGMARK_CORS_ORIGINS",
     "https://muneeebmalik.github.io,http://localhost:8000,"

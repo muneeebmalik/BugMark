@@ -18,10 +18,13 @@ fully without it; the backend adds persistent bugs and a REST API.
 
 ## Run
 
+Port 8001 keeps the backend clear of the dashboard, which serves on
+8000, so both can run side by side.
+
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8001
 ```
 
 Set `MONGODB_URI` for MongoDB Atlas; otherwise SQLite is used.

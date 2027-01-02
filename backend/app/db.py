@@ -142,17 +142,6 @@ def list_bugs(limit: int | None = None, offset: int = 0,
     return [json.loads(r["payload"]) for r in rows]
 
 
-def count_bugs(status: str = "", severity: str = "", project: str = "",
-               workspace: str = "") -> int:
-    filters = {k: v for k, v in (("status", status), ("severity", severity),
-                                 ("project", project), ("workspace", workspace)) if v}
-    if using_mongo():
-        return _mongo().count_documents(filters)
-    where = " AND ".join(f"{k} = ?" for k in filters)
-    sql = "SELECT COUNT(*) AS n FROM bugs" + (f" WHERE {where}" if where else "")
-    with _connect() as conn:
-        return conn.execute(sql, list(filters.values())).fetchone()["n"]
-
 
 def get_bug(bug_id: str) -> dict | None:
     if using_mongo():

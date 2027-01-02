@@ -100,18 +100,6 @@ def urgency_score(bug: Bug, now: datetime | None = None, business_hours: bool = 
     return min(100, round(score))
 
 
-def _tokens(text=""):
-    return {w for w in re.sub(r"[^a-z0-9 ]", " ", str(text).lower()).split() if len(w) > 2}
-
-
-def similarity(a: Bug, b: Bug) -> int:
-    ta = _tokens(f"{a.get('title','')} {a.get('description','')}")
-    tb = _tokens(f"{b.get('title','')} {b.get('description','')}")
-    if not ta or not tb:
-        return 0
-    return round(len(ta & tb) / len(ta | tb) * 100)
-
-
 def find_duplicates(candidate: Bug, bugs: list[Bug], threshold: int = 25) -> list[dict]:
     entries = [{"bug": b, "score": similarity_v2(candidate, b)}
                for b in bugs if b.get("id") != candidate.get("id")]
