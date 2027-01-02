@@ -1,12 +1,43 @@
 // success.js — BugMark
-// Handles the success screen: shows bug ID, copy, close, report another.
+// Shows what actually happened to the report. This page used to say
+// "Bug Captured!" even when the report had not been sent, queued or
+// saved anywhere, and even on the restricted-page error path.
 
-// Read the bug ID from the URL query string (?id=BUG-0427-XXXX)
 const params = new URLSearchParams(window.location.search);
-const bugId  = params.get("id") || "—";
+const bugId = params.get("id") || "—";
+const status = params.get("status") || "";
+const error = params.get("error") || "";
 
-// Display the bug ID
 document.getElementById("bug-id-value").textContent = bugId;
+
+const heading = document.getElementById("status-heading");
+const message = document.getElementById("status-message");
+const icon = document.getElementById("status-icon");
+
+const STATES = {
+  delivered: ["Bug sent to the dashboard",
+    "Your report, screenshot and logs are in the dashboard inbox."],
+  queued: ["Saved, will send when the API is back",
+    "The dashboard API could not be reached, so the full report is " +
+    "queued in this browser and will be sent automatically."],
+  "queued-without-video": ["Saved without the video",
+    "The API could not be reached and storage was too full for the " +
+    "video, so the report is queued without it."],
+  "queued-without-video-and-screenshot": ["Saved as text only",
+    "The API could not be reached and storage was too full for the " +
+    "screenshot and video, so only the text and logs are queued."],
+};
+
+if (error) {
+  icon.textContent = "!";
+  heading.textContent = "Capture did not happen";
+  chrome.storage.local.get(["captureError"], ({ captureError }) => {
+    message.textContent = captureError ||
+      "BugMark cannot capture this page. Open a normal website and try again.";
+  });
+} else if (STATES[status]) {
+  [heading.textContent, message.textContent] = STATES[status];
+}
 
 // Copy Bug ID to clipboard
 document.getElementById("btn-copy").addEventListener("click", () => {
@@ -22,7 +53,6 @@ document.getElementById("btn-copy").addEventListener("click", () => {
 // the BugMark extension icon on a real page
 document.getElementById("btn-another").addEventListener("click", () => {
   chrome.tabs.create({ url: "chrome://newtab" }, () => {
-    // Close this success tab after opening the new tab
     chrome.tabs.getCurrent((tab) => {
       chrome.tabs.remove(tab.id);
     });

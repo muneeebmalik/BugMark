@@ -442,11 +442,14 @@ function renderLogs(logs) {
     let path = log.url;
     try { path = new URL(log.url).pathname; } catch {}
 
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;",
+                '"': "&quot;", "'": "&#39;" }[c]));
     return `
       <div class="log-row">
-        <span class="log-code ${cls}">${log.statusCode}</span>
-        <span class="log-method">${log.method}</span>
-        <span class="log-path" title="${log.url}">${path}</span>
+        <span class="log-code ${cls}">${esc(log.statusCode)}</span>
+        <span class="log-method">${esc(log.method)}</span>
+        <span class="log-path" title="${esc(log.url)}">${esc(path)}</span>
       </div>
     `;
   }).join("");
@@ -501,6 +504,53 @@ function getFlattenedImage() {
 }
 
 // ── Submit bug ────────────────────────────────────────────────
+// The report is built complete first (video and picked element
+// included), then delivered, queued, or reported as failed. It used
+// to be sent to the API first and have the video/element attached to
+// the local copy afterwards, so the dashboard never saw them; and a
+// fresh install with no saved apiUrl neither sent nor queued the
+// report, then showed "Bug Captured!" anyway.
+const DEFAULT_API_URL = "http://localhost:8000";
+const redact = globalThis.BugMarkPrivacy.redact;
+let cachedVideoDataUrl = null; // survives pendingVideo being cleared for quota
+
+function setSubmitStatus(message) {
+  const el = document.getElementById("submit-status");
+  if (el) el.textContent = message;
+}
+
+async function saveLightHistory(entry) {
+  // Recent-reports history only needs id/title/priority. Keeping a
+  // second full copy of the screenshot and video here is what blew
+  // the storage quota.
+  const { bugReports = [] } = await chrome.storage.local.get(["bugReports"]);
+  const light = bugReports
+    .map(({ screenshot, videoDataUrl, networkLogs, consoleLogs, ...rest }) => rest)
+    .slice(0, 19);
+  await chrome.storage.local.set({ bugReports: [entry, ...light] });
+}
+
+async function queueReport(report) {
+  // One queued copy. If it does not fit, drop media step by step and
+  // say what was dropped instead of pretending everything saved.
+  const { reportQueue = [] } = await chrome.storage.local.get(["reportQueue"]);
+  const attempts = [
+    { report, dropped: "" },
+    { report: { ...report, videoDataUrl: null }, dropped: "video" },
+    { report: { ...report, videoDataUrl: null, screenshot: null },
+      dropped: "video and screenshot" },
+  ];
+  for (const attempt of attempts) {
+    if (attempt.dropped === "video" && !report.videoDataUrl) continue;
+    try {
+      await chrome.storage.local.set(
+        { reportQueue: [...reportQueue, attempt.report] });
+      return attempt.dropped;
+    } catch { /* quota: try the next, smaller copy */ }
+  }
+  return null; // could not queue at all
+}
+
 btnSubmit.addEventListener("click", async () => {
   if (!bugTitle.value.trim()) {
     bugTitle.focus();
@@ -508,63 +558,82 @@ btnSubmit.addEventListener("click", async () => {
     setTimeout(() => bugTitle.style.borderColor = "", 2000);
     return;
   }
+  btnSubmit.disabled = true;
+  setSubmitStatus("Submitting...");
 
-  const bugId = generateBugId();
+  try {
+    const bugId = generateBugId();
+    const { pendingVideo } = await chrome.storage.local.get(["pendingVideo"]);
+    if (pendingVideo?.dataUrl) cachedVideoDataUrl = pendingVideo.dataUrl;
 
-  const bugReport = {
-    id:              bugId,
-    title:           bugTitle.value.trim(),
-    description:     bugDesc.value.trim(),
-    priority:        state.priority,
-    pageUrl:         state.pageUrl,
-    pageTitle:       state.pageTitle,
-    screenshot:      getFlattenedImage(),
-    networkLogs:     state.networkLogs,
-    consoleLogs:     state.consoleLogs,
-    environment:     state.environment,
-    timestamp:       new Date().toISOString(),
-    jiraTicketUrl:   null,
-    clickupTaskUrl:  null,
-    slackMessageUrl: null,
-  };
+    const bugReport = {
+      id:              bugId,
+      title:           redact(bugTitle.value.trim()),
+      description:     redact(bugDesc.value.trim()),
+      priority:        state.priority,
+      pageUrl:         redact(state.pageUrl),
+      pageTitle:       redact(state.pageTitle),
+      screenshot:      getFlattenedImage(),
+      networkLogs:     state.networkLogs,
+      consoleLogs:     state.consoleLogs,
+      environment:     state.environment,
+      element:         state.element
+        ? { ...state.element, text: redact(state.element.text || "") } : null,
+      videoDataUrl:    cachedVideoDataUrl,
+      timestamp:       new Date().toISOString(),
+    };
 
-  // Send to the BugMark dashboard API; queue offline if unreachable.
-  const { apiUrl = "", apiToken = "" } =
-    await chrome.storage.local.get(["apiUrl", "apiToken"]);
-  let delivered = false;
-  if (apiUrl) {
+    const stored = await chrome.storage.local.get(["apiUrl", "apiToken"]);
+    const apiUrl = stored.apiUrl || DEFAULT_API_URL;
+    const apiToken = stored.apiToken || "";
+
+    let delivered = false;
     try {
       const res = await fetch(`${apiUrl.replace(/\/$/, "")}/api/bugs`, {
         method: "POST",
         headers: { "Content-Type": "application/json",
                    ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}) },
         body: JSON.stringify(bugReport),
+        signal: AbortSignal.timeout(20000),
       });
       delivered = res.ok;
     } catch { delivered = false; }
-    if (!delivered) {
-      const { reportQueue = [] } = await chrome.storage.local.get(["reportQueue"]);
-      reportQueue.push(bugReport);
-      await chrome.storage.local.set({ reportQueue });
-    }
-  }
-  bugReport.deliveredToDashboard = delivered;
-  const { pendingVideo } = await chrome.storage.local.get(["pendingVideo"]);
-  if (pendingVideo?.dataUrl) {
-    bugReport.videoDataUrl = pendingVideo.dataUrl;
-    await chrome.storage.local.remove("pendingVideo");
-  }
-  if (state.element) bugReport.element = state.element;
 
-  // Save to storage
-  chrome.storage.local.get(["bugReports"], function (result) {
-    const existing = result.bugReports || [];
-    existing.unshift(bugReport);
-    chrome.storage.local.set({ bugReports: existing, pendingBug: null }, function () {
-      // Redirect to success page — must use full extension URL
-      window.location.href = chrome.runtime.getURL(`success.html?id=${bugId}`);
-    });
-  });
+    let status;
+    if (delivered) {
+      status = "delivered";
+    } else {
+      // Free the pending copies first: the report is in memory here,
+      // and keeping pendingBug + pendingVideo + a queued copy of the
+      // same media is three copies against a 10 MB quota.
+      await chrome.storage.local.remove(["pendingVideo", "pendingBug"])
+        .catch(() => {});
+      const dropped = await queueReport(bugReport);
+      if (dropped === null) {
+        setSubmitStatus("Could not save this report: extension storage " +
+          "is full and the dashboard API is unreachable. Keep this tab " +
+          "open, free up space or start the API, then submit again.");
+        btnSubmit.disabled = false;
+        return;
+      }
+      status = dropped ? `queued-without-${dropped.replace(/ /g, "-")}` : "queued";
+    }
+
+    try {
+      await saveLightHistory({ id: bugId, title: bugReport.title,
+        priority: bugReport.priority, timestamp: bugReport.timestamp,
+        deliveryStatus: status });
+    } catch { /* history is a nicety; the report itself is safe */ }
+    await chrome.storage.local.remove(["pendingVideo", "pendingBug"])
+      .catch(() => {});
+    window.location.href = chrome.runtime.getURL(
+      `success.html?id=${bugId}&status=${status}`);
+  } catch (err) {
+    console.error("BugMark submit failed", err);
+    setSubmitStatus("Something went wrong while submitting. Your " +
+      "screenshot and notes are still on this page. Try again.");
+    btnSubmit.disabled = false;
+  }
 });
 
 // ── Discard ───────────────────────────────────────────────────
