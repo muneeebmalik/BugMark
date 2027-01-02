@@ -8,7 +8,9 @@ importScripts("privacy.js");
 let networkLogs = [];
 let consoleLogs = [];
 
-const DEFAULT_API_URL = "http://localhost:8000";
+// Empty on purpose: there is no public BugMark backend. The user sets
+// their own API URL in the popup; until then reports stay queued.
+const DEFAULT_API_URL = "";
 
 // Privacy: never capture logs on sensitive sites, and strip credentials /
 // tokens from URLs before anything is stored or sent. The redaction
@@ -93,11 +95,11 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 async function flushQueue() {
   const stored = await chrome.storage.local.get(["reportQueue", "apiUrl", "apiToken"]);
   const reportQueue = stored.reportQueue || [];
-  // A fresh install shows localhost in the popup but used to store
-  // nothing, so queued reports had nowhere to go. Same default here.
   const apiUrl = stored.apiUrl || DEFAULT_API_URL;
   const apiToken = stored.apiToken || "";
-  if (!reportQueue.length) return 0;
+  // No API URL set yet: keep the queue untouched instead of burning
+  // retry attempts (and eventually dead-lettering) against nowhere.
+  if (!apiUrl || !reportQueue.length) return 0;
   const remaining = [];
   let sent = 0;
   const deadLetter = [];

@@ -17,6 +17,10 @@ const icon = document.getElementById("status-icon");
 const STATES = {
   delivered: ["Bug sent to the dashboard",
     "Your report, screenshot and logs are in the dashboard inbox."],
+  "queued-no-api": ["Saved, one setup step left",
+    "No API URL is set yet, so this report is queued in your browser. " +
+    "Open the BugMark popup, add your backend address, and it will " +
+    "send automatically."],
   queued: ["Saved, will send when the API is back",
     "The dashboard API could not be reached, so the full report is " +
     "queued in this browser and will be sent automatically."],

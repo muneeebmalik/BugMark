@@ -510,7 +510,11 @@ function getFlattenedImage() {
 // the local copy afterwards, so the dashboard never saw them; and a
 // fresh install with no saved apiUrl neither sent nor queued the
 // report, then showed "Bug Captured!" anyway.
-const DEFAULT_API_URL = "http://localhost:8000";
+// No public BugMark backend exists, so the API URL starts empty.
+// Defaulting to localhost made a fresh install's first report fail
+// against a server the user never set up. With no URL the report is
+// queued and the success page tells the user what to set.
+const DEFAULT_API_URL = "";
 const redact = globalThis.BugMarkPrivacy.redact;
 let cachedVideoDataUrl = null; // survives pendingVideo being cleared for quota
 
@@ -589,6 +593,7 @@ btnSubmit.addEventListener("click", async () => {
 
     let delivered = false;
     try {
+      if (!apiUrl) throw new Error("no API URL set");
       const res = await fetch(`${apiUrl.replace(/\/$/, "")}/api/bugs`, {
         method: "POST",
         headers: { "Content-Type": "application/json",
@@ -611,12 +616,14 @@ btnSubmit.addEventListener("click", async () => {
       const dropped = await queueReport(bugReport);
       if (dropped === null) {
         setSubmitStatus("Could not save this report: extension storage " +
-          "is full and the dashboard API is unreachable. Keep this tab " +
-          "open, free up space or start the API, then submit again.");
+          "is full and the report could not be delivered. Keep this tab " +
+          "open, free up space or check the API URL in the popup, then " +
+          "submit again.");
         btnSubmit.disabled = false;
         return;
       }
-      status = dropped ? `queued-without-${dropped.replace(/ /g, "-")}` : "queued";
+      status = dropped ? `queued-without-${dropped.replace(/ /g, "-")}`
+        : apiUrl ? "queued" : "queued-no-api";
     }
 
     try {

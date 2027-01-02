@@ -54,6 +54,19 @@ test("fresh install defaults are persisted, not just displayed", () => {
     /stored\.apiUrl \|\| DEFAULT_API_URL/);
 });
 
+test("no localhost API default on a fresh install", () => {
+  for (const f of ["extension/popup.js", "extension/background.js",
+                   "extension/annotate.js"])
+    assert.ok(!read(f).includes("localhost:8000"), f);
+  assert.match(read("extension/annotate.js"), /DEFAULT_API_URL = ""/);
+  assert.match(read("extension/background.js"), /DEFAULT_API_URL = ""/);
+  // Queued reports wait for an API URL instead of burning retries.
+  assert.match(read("extension/background.js"),
+    /if \(!apiUrl \|\| !reportQueue\.length\) return 0;/);
+  assert.match(read("extension/success.js"), /queued-no-api/);
+  assert.match(read("extension/popup.js"), /No API URL set yet/);
+});
+
 test("video and element are in the report before it is sent", () => {
   const annotate = read("extension/annotate.js");
   const built = annotate.indexOf("videoDataUrl:");

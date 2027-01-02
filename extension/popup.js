@@ -19,8 +19,10 @@ document.getElementById("btn-record").addEventListener("click", () => {
   chrome.tabs.create({ url: chrome.runtime.getURL("recorder.html") }, () => window.close());
 });
 const fields = { apiUrl: "api-url", apiToken: "api-token", dashboardUrl: "dashboard-url" };
-const defaults = { apiUrl: "http://localhost:8000",
-  dashboardUrl: "https://muneeebmalik.github.io/BugMark/" };
+// The API URL has no default: there is no public BugMark backend, and
+// pre-filling localhost sent a fresh install's first report to a server
+// that does not exist. Reports queue until the user sets their backend.
+const defaults = { dashboardUrl: "https://muneeebmalik.github.io/BugMark/" };
 chrome.storage.local.get(Object.keys(fields), (stored) => {
   // Persist the defaults on first run. They used to live only in the
   // input boxes, so a fresh user's first report found no apiUrl in
@@ -33,20 +35,33 @@ chrome.storage.local.get(Object.keys(fields), (stored) => {
   for (const [key, id] of Object.entries(fields)) {
     const input = document.getElementById(id);
     input.value = stored[key] || defaults[key] || "";
-    input.addEventListener("change", () =>
-      chrome.storage.local.set({ [key]: input.value.trim() }).catch(() => {}));
+    input.addEventListener("change", async () => {
+      await chrome.storage.local.set({ [key]: input.value.trim() })
+        .catch(() => {});
+      if (key === "apiUrl") {
+        checkApi(input.value.trim());
+        // Send anything queued while no API URL was set.
+        chrome.runtime.sendMessage({ type: "FLUSH_QUEUE" });
+      }
+    });
   }
   checkApi(stored.apiUrl || defaults.apiUrl);
 });
 async function checkApi(apiUrl) {
   const status = document.getElementById("api-status");
+  if (!apiUrl) {
+    status.textContent = "No API URL set yet. Add your BugMark backend " +
+      "address above (local development: http://localhost:8001). " +
+      "Reports queue safely in the browser until then.";
+    return;
+  }
   try {
     const res = await fetch(`${apiUrl.replace(/\/$/, "")}/health`);
     status.textContent = res.ok
       ? "🟢 Dashboard API connected — reports go to the inbox."
       : "🟡 API reachable but unhealthy. Reports will queue offline.";
   } catch {
-    status.textContent = "⚪ API offline — reports queue in the browser and send later.";
+    status.textContent = "⚪ API unreachable at that address. Reports queue in the browser and send later.";
   }
 }
 function loadRecentReports() {
