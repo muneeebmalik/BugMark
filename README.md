@@ -30,8 +30,8 @@ flowchart LR
     API --> DB[(MongoDB / SQLite)]
 ```
 
-A report moves through a simple lifecycle: New, Triaged, In Progress,
-Resolved, Closed. The dashboard suggests severity and an assignee when a
+A report moves through a simple lifecycle: Inbox, Open, In Progress,
+In Review, Resolved, Closed. New reports land in the Inbox for triage. The dashboard suggests severity and an assignee when a
 report lands, flags likely duplicates, and starts an SLA clock based on
 severity. Those suggestions come from rules in the engine, not from a
 model, so they are easy to inspect and argue with.
@@ -110,20 +110,29 @@ SQLite for storage. Docker, GitHub Actions, and GitHub Pages for delivery.
 ## Running it locally
 
 ```bash
-# Dashboard
+# Dashboard on http://localhost:8000
 npm start
 npm test
-npm run build
 
-# Backend
+# Backend on http://localhost:8001 (a different port, so both can run
+# at the same time)
 cd backend
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8001
 ```
 
+The dashboard source lives in `src/modules/`. GitHub Pages serves the
+repo as-is with no bundler, so the concatenated bundle `src/app.js` is
+committed on purpose. After editing a module, run `npm run build` and
+commit the regenerated `src/app.js` with your change; a test fails if
+the two drift apart.
+
 For the extension, open chrome://extensions, turn on Developer mode,
-choose "Load unpacked", and select the `extension/` folder. Set the API
-URL in the popup to your backend address.
+choose "Load unpacked", and select the `extension/` folder. The API URL
+starts empty on purpose, because there is no public BugMark backend to
+point it at. Set it in the popup to your own backend address (for local
+development that is `http://localhost:8001`). Until you do, reports are
+queued safely in the browser and sent once an API URL is set.
 
 ## Layout of the repo
 
