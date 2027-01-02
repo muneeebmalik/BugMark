@@ -19,15 +19,24 @@ document.getElementById("btn-record").addEventListener("click", () => {
   chrome.tabs.create({ url: chrome.runtime.getURL("recorder.html") }, () => window.close());
 });
 const fields = { apiUrl: "api-url", apiToken: "api-token", dashboardUrl: "dashboard-url" };
+const defaults = { apiUrl: "http://localhost:8000",
+  dashboardUrl: "https://muneeebmalik.github.io/BugMark/" };
 chrome.storage.local.get(Object.keys(fields), (stored) => {
+  // Persist the defaults on first run. They used to live only in the
+  // input boxes, so a fresh user's first report found no apiUrl in
+  // storage, was neither sent nor queued, and still showed success.
+  const missing = {};
+  for (const [key, value] of Object.entries(defaults))
+    if (!stored[key]) missing[key] = value;
+  if (Object.keys(missing).length)
+    chrome.storage.local.set(missing).catch(() => {});
   for (const [key, id] of Object.entries(fields)) {
     const input = document.getElementById(id);
-    input.value = stored[key] || (key === "apiUrl" ? "http://localhost:8000"
-      : key === "dashboardUrl" ? "https://muneeebmalik.github.io/BugMark/" : "");
+    input.value = stored[key] || defaults[key] || "";
     input.addEventListener("change", () =>
-      chrome.storage.local.set({ [key]: input.value.trim() }));
+      chrome.storage.local.set({ [key]: input.value.trim() }).catch(() => {}));
   }
-  checkApi(stored.apiUrl || "http://localhost:8000");
+  checkApi(stored.apiUrl || defaults.apiUrl);
 });
 async function checkApi(apiUrl) {
   const status = document.getElementById("api-status");
