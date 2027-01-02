@@ -1,21 +1,33 @@
 
 // ── Console error capture ─────────────────────────────────────
-// Inject page-hook.js into the page context; it forwards console
-// errors and uncaught exceptions back here via postMessage.
+// Inject privacy.js, then page-hook.js into the page context. The hook
+// redacts secrets before anything leaves the page context and posts
+// only to this page's own origin, never broadcast with "*".
 (function injectConsoleHook() {
   try {
-    const script = document.createElement("script");
-    script.src = chrome.runtime.getURL("page-hook.js");
-    (document.head || document.documentElement).appendChild(script);
-    script.remove();
+    const parent = document.head || document.documentElement;
+    const privacy = document.createElement("script");
+    privacy.src = chrome.runtime.getURL("privacy.js");
+    privacy.onload = () => {
+      privacy.remove();
+      const hook = document.createElement("script");
+      hook.src = chrome.runtime.getURL("page-hook.js");
+      parent.appendChild(hook);
+      hook.remove();
+    };
+    parent.appendChild(privacy);
   } catch (e) { /* page may block injection; network logs still work */ }
 })();
 
 window.addEventListener("message", (event) => {
-  if (event.source !== window || !event.data?.__bugmark) return;
+  if (event.source !== window || event.origin !== location.origin) return;
+  if (!event.data?.__bugmark) return;
+  if (event.data.level !== "error" && event.data.level !== "warn") return;
+  const redact = globalThis.BugMarkPrivacy?.redact || ((t) => String(t || ""));
   chrome.runtime.sendMessage({ type: "CONSOLE_LOG", entry: {
-    level: event.data.level, message: event.data.message,
-    timestamp: event.data.timestamp, pageUrl: location.href,
+    level: event.data.level,
+    message: redact(event.data.message).slice(0, 1000),
+    timestamp: event.data.timestamp, pageUrl: redact(location.href),
   }});
 });
 
@@ -254,8 +266,12 @@ function startElementPicker(sendResponse) {
     const dpr = window.devicePixelRatio || 1;
     cleanup();
     setTimeout(() => sendResponse({ success: true,
-      element: { selector: selectorFor(el),
-        text: (el.innerText || el.value || "").trim().slice(0, 200),
+      // Never read the field value here. A password field has no innerText,
+      // so the old fallback copied the typed password into the report.
+      element: { selector: globalThis.BugMarkPrivacy
+          ? globalThis.BugMarkPrivacy.redact(selectorFor(el)) : selectorFor(el),
+        text: globalThis.BugMarkPrivacy
+          ? globalThis.BugMarkPrivacy.safeElementText(el) : "",
         tag: el.tagName.toLowerCase() },
       region: { x: Math.round(Math.max(0, r.left - 8) * dpr),
         y: Math.round(Math.max(0, r.top - 8) * dpr),
@@ -274,6 +290,13 @@ function startElementPicker(sendResponse) {
 function findSensitiveRects() {
   const pattern = /[\w.+-]+@[\w-]+\.[\w.]+|\b(?:\+?\d[\s-]?){10,16}\b/g;
   const rects = [];
+  // Password fields show dots, but blur them anyway so a screenshot
+  // never even hints at the length of what was typed.
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    const r = input.getBoundingClientRect();
+    if (r.width > 0) rects.push({ x: r.left, y: r.top, width: r.width,
+      height: r.height, kind: "password" });
+  });
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let node;
   while ((node = walker.nextNode()) && rects.length < 30) {
