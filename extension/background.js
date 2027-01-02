@@ -3,14 +3,22 @@
 // Runs silently in the background, capturing network requests.
 // ============================================================
 
+importScripts("privacy.js");
+
 let networkLogs = [];
 let consoleLogs = [];
 
+const DEFAULT_API_URL = "http://localhost:8000";
+
 // Privacy: never capture logs on sensitive sites, and strip credentials /
-// tokens from URLs before anything is stored or sent.
+// tokens from URLs before anything is stored or sent. The redaction
+// rules live in privacy.js so every part of the extension (and the
+// backend) cleans reports the same way.
 const SENSITIVE_SITE = /(bank|pay|wallet|health|medical|login|auth|password)/i;
-const SECRET_RE = /(token|password|passwd|secret|api[_-]?key|authorization|cookie|session)([=:\s]+)[^&\s;]+/gi;
-const redact = (text) => String(text || "").replace(SECRET_RE, "$1$2[redacted]");
+const redact = globalThis.BugMarkPrivacy.redact;
+const fromExtensionPage = (sender) =>
+  sender.id === chrome.runtime.id &&
+  String(sender.url || "").startsWith(chrome.runtime.getURL(""));
 
 // webRequest is an OPTIONAL permission: only observe when the user granted it
 // from the popup. Without it, capture/annotation still work via activeTab.
@@ -30,7 +38,7 @@ if (chrome.webRequest?.onCompleted) chrome.webRequest.onCompleted.addListener(
     networkLogs.push(logEntry);
     if (networkLogs.length > 100) networkLogs.shift(); // keep last 100
 
-    chrome.storage.local.set({ networkLogs });
+    chrome.storage.local.set({ networkLogs }).catch(() => {});
   },
   { urls: ["http://*/*", "https://*/*"] }
 );
@@ -39,19 +47,29 @@ if (chrome.webRequest?.onCompleted) chrome.webRequest.onCompleted.addListener(
 chrome.tabs.onUpdated.addListener(function (tabId, changeInfo) {
   if (changeInfo.status === "loading") {
     networkLogs = [];
-    chrome.storage.local.set({ networkLogs: [] });
+    chrome.storage.local.set({ networkLogs: [] }).catch(() => {});
   }
 });
 
-// Handle messages from popup
+// Handle messages from popup / annotate page / content script.
+// Log and queue access is for extension pages only; a content script
+// may only contribute console entries for its own tab.
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+  if (message.type === "CONSOLE_LOG") {
+    if (!sender.tab || sender.id !== chrome.runtime.id) return true;
+    const entry = message.entry || {};
+    if (entry.level !== "error" && entry.level !== "warn") return true;
+    consoleLogs.push({ level: entry.level,
+      message: redact(entry.message || "").slice(0, 1000),
+      timestamp: entry.timestamp || new Date().toISOString(),
+      pageUrl: redact(entry.pageUrl || sender.tab.url || "") });
+    if (consoleLogs.length > 50) consoleLogs.shift();
+    chrome.storage.local.set({ consoleLogs }).catch(() => {});
+    return true;
+  }
+  if (!fromExtensionPage(sender)) return true;
   if (message.type === "GET_NETWORK_LOGS") {
     sendResponse({ logs: networkLogs });
-  }
-  if (message.type === "CONSOLE_LOG") {
-    consoleLogs.push({ ...message.entry, message: redact(message.entry?.message || "").slice(0, 1000) });
-    if (consoleLogs.length > 50) consoleLogs.shift();
-    chrome.storage.local.set({ consoleLogs });
   }
   if (message.type === "GET_CONSOLE_LOGS") {
     sendResponse({ logs: consoleLogs });
@@ -62,7 +80,8 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   }
   if (message.type === "CLEAR_LOGS") {
     networkLogs = [];
-    chrome.storage.local.set({ networkLogs: [] });
+    consoleLogs = [];
+    chrome.storage.local.set({ networkLogs: [], consoleLogs: [] }).catch(() => {});
     sendResponse({ success: true });
   }
   return true;
@@ -72,33 +91,49 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
 // Reports that could not reach the API are queued in storage and
 // retried whenever the extension wakes up.
 async function flushQueue() {
-  const { reportQueue = [], apiUrl = "", apiToken = "" } =
-    await chrome.storage.local.get(["reportQueue", "apiUrl", "apiToken"]);
-  if (!apiUrl || !reportQueue.length) return 0;
+  const stored = await chrome.storage.local.get(["reportQueue", "apiUrl", "apiToken"]);
+  const reportQueue = stored.reportQueue || [];
+  // A fresh install shows localhost in the popup but used to store
+  // nothing, so queued reports had nowhere to go. Same default here.
+  const apiUrl = stored.apiUrl || DEFAULT_API_URL;
+  const apiToken = stored.apiToken || "";
+  if (!reportQueue.length) return 0;
   const remaining = [];
   let sent = 0;
   const deadLetter = [];
   for (const report of reportQueue) {
     if (report.nextRetryAt && Date.now() < report.nextRetryAt) { remaining.push(report); continue; }
+    const { attempts: _a, nextRetryAt: _n, deliveredToDashboard: _d, ...payload } = report;
     try {
       const res = await fetch(`${apiUrl.replace(/\/$/, "")}/api/bugs`, {
         method: "POST",
         headers: { "Content-Type": "application/json",
                    ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}) },
-        body: JSON.stringify(report),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000),
       });
       if (!res.ok) throw new Error(String(res.status));
       sent += 1;
     } catch {
       const attempts = (report.attempts || 0) + 1;
-      if (attempts >= 8) deadLetter.push({ ...report, attempts }); // give up, keep for inspection
-      else remaining.push({ ...report, attempts,
+      if (attempts >= 8) {
+        // Keep a light record for inspection, not another full copy of
+        // the screenshot/video against the storage quota.
+        const { screenshot: _s, videoDataUrl: _v, ...light } = report;
+        deadLetter.push({ ...light, attempts, mediaDropped: true });
+      } else remaining.push({ ...report, attempts,
         nextRetryAt: Date.now() + Math.min(3600_000, 30_000 * 2 ** attempts) + Math.random() * 5000 });
     }
   }
-  const { deadLetterQueue = [] } = await chrome.storage.local.get(["deadLetterQueue"]);
-  await chrome.storage.local.set({ reportQueue: remaining,
-    deadLetterQueue: [...deadLetterQueue, ...deadLetter].slice(-20) });
+  try {
+    const { deadLetterQueue = [] } = await chrome.storage.local.get(["deadLetterQueue"]);
+    await chrome.storage.local.set({ reportQueue: remaining,
+      deadLetterQueue: [...deadLetterQueue, ...deadLetter].slice(-20) });
+  } catch (err) {
+    // Sent reports may be retried and duplicated, but nothing is lost
+    // silently: the queue on disk still holds every unsent report.
+    console.error("BugMark: could not save the report queue", err);
+  }
   return sent;
 }
 chrome.runtime.onStartup.addListener(flushQueue);
@@ -111,7 +146,7 @@ const RESTRICTED = /^(chrome|edge|about|chrome-extension|devtools):|^https:\/\/c
 
 async function ensureContent(tabId) {
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["privacy.js", "content.js"] });
   } catch { /* already injected or restricted page */ }
 }
 
@@ -155,17 +190,30 @@ async function compressDataUrl(dataUrl, maxWidth = 1600) {
 
 async function openAnnotate(tab, screenshot, extra = {}) {
   const { sensitiveRects = [] } = extra;
-  await chrome.storage.local.set({ pendingBug: {
-    screenshot,
-    networkLogs: networkLogs.slice(),
-    consoleLogs: consoleLogs.slice(),
-    pageUrl: redact(tab.url), pageTitle: tab.title,
-    timestamp: new Date().toISOString(),
-    element: extra.element || null,
-    sensitiveRects,
-    viewport: extra.viewport || null,
-    environment: extra.environment || null,
-  }});
+  try {
+    await chrome.storage.local.set({ pendingBug: {
+      screenshot,
+      networkLogs: networkLogs.slice(),
+      consoleLogs: consoleLogs.slice(),
+      pageUrl: redact(tab.url), pageTitle: redact(tab.title || ""),
+      timestamp: new Date().toISOString(),
+      element: extra.element
+        ? { ...extra.element, text: redact(extra.element.text || "") } : null,
+      sensitiveRects,
+      viewport: extra.viewport || null,
+      environment: extra.environment || null,
+    }});
+  } catch {
+    // Storage full (usually old queued reports with video). Say so
+    // instead of opening an annotate page with nothing on it.
+    await chrome.storage.local.set({ captureError:
+      "BugMark could not save the screenshot because extension storage " +
+      "is full. Submit or discard older queued reports, then try again."
+    }).catch(() => {});
+    await chrome.tabs.create({
+      url: chrome.runtime.getURL("success.html?error=storage") });
+    return;
+  }
   await chrome.tabs.create({ url: chrome.runtime.getURL("annotate.html") });
 }
 
@@ -220,9 +268,16 @@ async function captureFlow(mode, tab) {
 }
 
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-  if (message.type === "CAPTURE") {
+  if (message.type === "CAPTURE" && fromExtensionPage(sender)) {
     chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) =>
-      captureFlow(message.mode, tab).catch((err) => console.error("Capture failed", err)));
+      captureFlow(message.mode, tab).catch(async (err) => {
+        console.error("Capture failed", err);
+        await chrome.storage.local.set({ captureError:
+          "Capture failed on this page. Reload the page and try again."
+        }).catch(() => {});
+        await chrome.tabs.create({
+          url: chrome.runtime.getURL("success.html?error=capture") });
+      }));
     sendResponse({ started: true });
   }
   return true;
