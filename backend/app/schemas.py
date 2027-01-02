@@ -17,14 +17,52 @@ MAX_LOG_ENTRIES = 100
 MAX_JSON_CHARS = 20_000               # environment / element blobs
 
 
-_SECRET_RE = re.compile(
-    r"(?i)(token|password|passwd|secret|api[_-]?key|authorization|cookie|session)"
-    r"([=:\s]+)[^&\s;]+")
+_KEYS = (r"access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|"
+         r"api[_-]?key|client[_-]?secret|password|passwd|pwd|secret|token|"
+         r"authorization|cookie|session(?:id)?|private[_-]?key")
+
+# Keep these patterns in step with extension/privacy.js. The old single
+# regex turned "Authorization: Bearer abc123" into "Authorization:
+# [redacted] abc123" (it ate the word Bearer and left the token), and it
+# missed JSON bodies, URL userinfo and OAuth code params entirely.
+_REDACT_RULES = [
+    (re.compile(r"(?i)\b(authorization\s*[:=]\s*)(?:bearer|basic|token)?\s*[^\s,;]+"),
+     r"\1[redacted]"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"),
+     r"\1 [redacted]"),
+    (re.compile(r"(?i)\b((?:set-)?cookie\s*[:=]\s*)[^\r\n]+"),
+     r"\1[redacted]"),
+    (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://)[^/@\s:]+:[^/@\s]+@"),
+     r"\1[redacted]@"),
+    (re.compile(r"(?i)([?&](?:code|access_token|refresh_token|id_token|token|"
+                r"api_key|apikey|key|secret|password|auth|signature|sig|"
+                r"x-amz-signature)=)[^&#\s]+"),
+     r"\1[redacted]"),
+    (re.compile(rf"""(?i)(["']?(?:{_KEYS})["']?\s*:\s*)(["'])[^"']*\2"""),
+     r"\1\2[redacted]\2"),
+    (re.compile(rf"""(?i)\b((?:{_KEYS})\s*[:=]\s*)(["']?)[^\s&;,\]"']+\2"""),
+     r"\1\2[redacted]\2"),
+    # Space separated, only for keys that are rarely plain nouns, so a
+    # log line like "token count is 3" survives.
+    (re.compile(r"""(?i)\b((?:password|passwd|pwd|secret|api[_-]?key|"""
+                r"""client[_-]?secret)\s+)(["']?)[^\s&;,\]"']+\2"""),
+     r"\1\2[redacted]\2"),
+    (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
+     "[redacted]"),
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), "[redacted]"),
+    (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), "[redacted]"),
+    (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"), "[redacted]"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[redacted]"),
+    (re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"), "[redacted]"),
+]
 
 
 def redact(text: str) -> str:
     """Strip credentials/tokens out of URLs and log lines before storage."""
-    return _SECRET_RE.sub(r"\1\2[redacted]", str(text))
+    out = str(text)
+    for pattern, replacement in _REDACT_RULES:
+        out = pattern.sub(replacement, out)
+    return out
 
 
 
@@ -38,8 +76,11 @@ class BugIn(BaseModel):
     workspaceId: str = Field(default="", max_length=120)
     # Guest-form honeypot: humans never fill this hidden field; bots do.
     website: str = Field(default="", max_length=200)
-    reporter: str = Field(default="Muneeb Asif", max_length=120)
+    reporter: str = Field(default="Guest", max_length=120)
     assignee: str = Field(default="Unassigned", max_length=120)
+    # Identity is the email, never the display name. The server fills
+    # reporterEmail from the JWT and ignores whatever the client sends.
+    assigneeEmail: str = Field(default="", max_length=200)
     severity: str = Field(default="Medium", max_length=20)
     priority: str = Field(default="P2", max_length=20)
     status: str = Field(default="Open", max_length=30)
@@ -52,6 +93,13 @@ class BugIn(BaseModel):
     environment: dict | None = None
     element: dict | None = None
     videoDataUrl: str | None = Field(default=None, max_length=MAX_VIDEO_CHARS)
+
+    @field_validator("title", "description", "steps", "pageTitle")
+    @classmethod
+    def _redact_text(cls, v: str) -> str:
+        # People paste tokens into bug reports. Clean before storage,
+        # not just in URLs and logs.
+        return redact(v)
 
     @field_validator("tags")
     @classmethod
@@ -101,7 +149,12 @@ class BugIn(BaseModel):
             return v
         allowed = {"userAgent", "language", "platform", "screen", "capturedAt",
                    "tag", "id", "classes", "text", "selector"}
-        return {k: redact(str(val))[:300] for k, val in v.items() if k in allowed}
+        clean = {k: redact(str(val))[:300] for k, val in v.items() if k in allowed}
+        # An older extension copied form values into element.text. A form
+        # field's text is never stored, whatever the client sent.
+        if str(clean.get("tag", "")).lower() in ("input", "textarea", "select"):
+            clean["text"] = "[form field]"
+        return clean
 
     @model_validator(mode="after")
     def _blob_sizes(self):
@@ -116,6 +169,7 @@ class BugPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     description: str | None = Field(default=None, max_length=10_000)
     assignee: str | None = Field(default=None, max_length=120)
+    assigneeEmail: str | None = Field(default=None, max_length=200)
     severity: str | None = Field(default=None, max_length=20)
     priority: str | None = Field(default=None, max_length=20)
     status: str | None = Field(default=None, max_length=30)
@@ -126,10 +180,21 @@ class BugPatch(BaseModel):
     projectId: str | None = Field(default=None, max_length=120)
     version: int | None = None  # optimistic-concurrency check
 
+    @field_validator("title", "description")
+    @classmethod
+    def _redact_text(cls, v: str | None) -> str | None:
+        return redact(v) if v is not None else v
+
 
 class CommentIn(BaseModel):
-    author: str = Field(default="Muneeb Asif", max_length=120)
+    # Ignored by the server, which takes the author from the JWT.
+    author: str = Field(default="", max_length=120)
     text: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("text")
+    @classmethod
+    def _redact_text(cls, v: str) -> str:
+        return redact(v)
 
 
 
@@ -137,4 +202,5 @@ class AuthIn(BaseModel):
     email: str = Field(min_length=3, max_length=200)
     password: str = Field(min_length=8, max_length=200)
     name: str = Field(default="", max_length=120)
+    inviteCode: str = Field(default="", max_length=200)
 

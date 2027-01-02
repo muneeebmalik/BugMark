@@ -17,7 +17,7 @@ MONGODB_URI = os.environ.get("MONGODB_URI", "").strip()
 _collection = None
 _lock = threading.Lock()  # serialize SQLite read-modify-write in-process
 
-_INDEXED = ("status", "severity", "project", "workspace")
+_INDEXED = ("status", "severity", "project", "workspace", "tenant_id")
 
 
 def using_mongo() -> bool:
@@ -41,7 +41,8 @@ def _connect() -> sqlite3.Connection:
     conn.execute(
         """CREATE TABLE IF NOT EXISTS bugs (
             id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TEXT NOT NULL,
-            status TEXT, severity TEXT, project TEXT, workspace TEXT)""")
+            status TEXT, severity TEXT, project TEXT, workspace TEXT,
+            tenant_id TEXT)""")
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(bugs)")}
     for col in _INDEXED:  # migrate pre-index databases
         if col not in cols:
@@ -56,25 +57,29 @@ def _connect() -> sqlite3.Connection:
 
 def init_db() -> None:
     if using_mongo():
-        for field in ("createdAt", "status", "severity", "project", "workspace"):
+        for field in ("createdAt", "status", "severity", "project", "workspace",
+                      "tenantId", "ownerEmail", "assigneeEmail"):
             _mongo().create_index(field)
         _mongo().create_index("id", unique=True)
         _mongo().database["users"].create_index("email", unique=True)
     else:
         with _connect() as conn:  # backfill indexed columns for old rows
             rows = conn.execute(
-                "SELECT id, payload FROM bugs WHERE status IS NULL").fetchall()
+                "SELECT id, payload FROM bugs"
+                " WHERE status IS NULL OR tenant_id IS NULL").fetchall()
             for row in rows:
                 bug = json.loads(row["payload"])
                 conn.execute(
-                    "UPDATE bugs SET status=?, severity=?, project=?, workspace=? WHERE id=?",
+                    "UPDATE bugs SET status=?, severity=?, project=?, workspace=?,"
+                    " tenant_id=? WHERE id=?",
                     (bug.get("status"), bug.get("severity"), bug.get("project"),
-                     bug.get("workspace", "Default"), row["id"]))
+                     bug.get("workspace", "Default"), bug.get("tenantId"), row["id"]))
 
 
 def _row_values(bug: dict) -> tuple:
     return (bug["id"], json.dumps(bug), bug["createdAt"], bug.get("status"),
-            bug.get("severity"), bug.get("project"), bug.get("workspace", "Default"))
+            bug.get("severity"), bug.get("project"), bug.get("workspace", "Default"),
+            bug.get("tenantId"))
 
 
 def create_bug(bug: dict) -> dict:
@@ -87,19 +92,30 @@ def create_bug(bug: dict) -> dict:
         return doc
     with _lock, _connect() as conn:
         conn.execute(
-            "INSERT INTO bugs (id, payload, created_at, status, severity, project, workspace)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)", _row_values(bug))
+            "INSERT INTO bugs (id, payload, created_at, status, severity, project,"
+            " workspace, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", _row_values(bug))
     return bug
 
 
 def list_bugs(limit: int | None = None, offset: int = 0,
               status: str = "", severity: str = "", project: str = "",
-              workspace: str = "") -> list[dict]:
-    """Filtered, paginated listing. limit=None returns everything (stats)."""
+              workspace: str = "", tenant_id: str = "",
+              owner_email: str = "", assignee_email: str = "") -> list[dict]:
+    """Filtered, paginated listing. limit=None returns everything (stats).
+
+    The tenant/owner/assignee arguments are the visibility scope: when
+    any of them is given, a bug must match at least one to be returned.
+    Filtering happens in the query, not after pagination.
+    """
     filters = {k: v for k, v in (("status", status), ("severity", severity),
                                  ("project", project), ("workspace", workspace)) if v}
+    scope = [(k, v) for k, v in (("tenantId", tenant_id),
+                                 ("ownerEmail", owner_email),
+                                 ("assigneeEmail", assignee_email)) if v]
     if using_mongo():
-        query = {("createdAt" if k == "created_at" else k): v for k, v in filters.items()}
+        query = dict(filters)
+        if scope:
+            query["$or"] = [{k: v} for k, v in scope]
         cursor = _mongo().find(query).sort("createdAt", -1).skip(offset)
         if limit is not None:
             cursor = cursor.limit(limit)
@@ -107,10 +123,17 @@ def list_bugs(limit: int | None = None, offset: int = 0,
         for d in docs:
             d.pop("_id", None)
         return docs
-    where = " AND ".join(f"{k} = ?" for k in filters)
+    clauses = [f"{k} = ?" for k in filters]
+    params: list = list(filters.values())
+    if scope:
+        column = {"tenantId": "tenant_id",
+                  "ownerEmail": "json_extract(payload, '$.ownerEmail')",
+                  "assigneeEmail": "json_extract(payload, '$.assigneeEmail')"}
+        clauses.append("(" + " OR ".join(f"{column[k]} = ?" for k, _ in scope) + ")")
+        params += [v for _, v in scope]
+    where = " AND ".join(clauses)
     sql = "SELECT payload FROM bugs" + (f" WHERE {where}" if where else "") \
         + " ORDER BY created_at DESC"
-    params: list = list(filters.values())
     if limit is not None:
         sql += " LIMIT ? OFFSET ?"
         params += [limit, offset]
@@ -158,8 +181,8 @@ def update_bug(bug: dict, expected_version: int | None = None) -> dict | None:
                 return None
         conn.execute(
             "INSERT OR REPLACE INTO bugs"
-            " (id, payload, created_at, status, severity, project, workspace)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)", _row_values(bug))
+            " (id, payload, created_at, status, severity, project, workspace, tenant_id)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", _row_values(bug))
     return bug
 
 

@@ -26,3 +26,14 @@ uvicorn app.main:app --reload --port 8000
 
 Set `MONGODB_URI` for MongoDB Atlas; otherwise SQLite is used.
 Tests: `pip install -r requirements-dev.txt && pytest`
+
+## Accounts and tenants
+
+Guest reports land in the team inbox. Reading or changing bugs needs an
+account, and an account only sees its own tenant's bugs (plus bugs
+assigned to its email). Set `BUGMARK_INVITE_CODE` and share it with the
+team: registering with the code joins the team tenant. In production
+registration is closed without an invite code, unless
+`BUGMARK_ALLOW_REGISTRATION=true` is set on purpose. The Docker image
+runs in production mode, so it needs a real `BUGMARK_SECRET` (32+
+characters) and will refuse to start without one.
